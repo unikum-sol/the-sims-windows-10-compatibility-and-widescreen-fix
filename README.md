@@ -30,13 +30,18 @@ It consists of a DirectDraw wrapper, a settings launcher and a setup program. Th
 
 ## Installation
 
-1. Download **SimsWrap-Setup.exe** from the [latest release](https://github.com/unikum-sol/the-sims-windows-10-compatibility-and-widescreen-fix/releases/latest) and run it.
-2. Choose the game folder (the folder that contains `Sims.exe`). Setup suggests the folder from the original installation if it finds one.
-3. Click **Install**. Setup:
+1. **Replace `Sims.exe` first.** The original CD version is protected by SafeDisc, which Windows 10 cannot run (see [Compatibility](#compatibility)). So the game needs a `Sims.exe` **without SafeDisc**:
+   - Back up the original `Sims.exe` in the game folder, for example by renaming it to `Sims.exe.original`.
+   - Copy the SafeDisc-free `Sims.exe` into the game folder, overwriting the old one. It must match your game version and language.
+   - This project does **not** provide such a file. Check whether you may use it where you live: in some countries, for example Germany, bypassing copy protection is restricted.
+   - Without this step the game will not start, even with the wrapper installed.
+2. Download **SimsWrap-Setup.exe** from the [latest release](https://github.com/unikum-sol/the-sims-windows-10-compatibility-and-widescreen-fix/releases/latest) and run it.
+3. Choose the game folder (the folder that contains `Sims.exe`). Setup suggests the folder from the original installation if it finds one.
+4. Click **Install**. Setup:
    - copies `ddraw.dll`, `SimsWrap.dll`, `Die Sims Starter.exe`, this guide and the licence;
    - backs up a different `ddraw.dll` that is already there;
    - creates a desktop shortcut if you want one.
-4. Always start the game with **Die Sims Starter.exe** or the desktop shortcut.
+5. Always start the game with **Die Sims Starter.exe** or the desktop shortcut.
 
 **Update:** run the new Setup and click **Install** again. Your settings are kept.
 
@@ -64,7 +69,7 @@ The results are placed in `bin\`. `SimsWrap-Setup.exe` already contains all othe
   - The widescreen spot is found by pattern search.
   - If it is not found, or if the program code is packed or encrypted, the game starts at 1024×768 without asking.
   - The reason is then written to `SimsWrap.log`.
-- **Copy protection:** Windows 10 has blocked the driver of the CD copy protection SafeDisc since 2015. Versions with SafeDisc therefore cannot start on Windows 10 at all. This project does not solve that and provides nothing for it.
+- **Copy protection:** Windows 10 has blocked the driver of the CD copy protection SafeDisc since 2015. Versions with SafeDisc therefore cannot start on Windows 10 at all. You need a `Sims.exe` without SafeDisc (see installation step 1). This project does not solve that and provides no such file.
 - Expansion packs and other language versions are untested. Reports are welcome, preferably as an issue.
 - The neighbourhood and family screens are fixed 800×600 graphics and have borders in widescreen.
 
@@ -116,13 +121,18 @@ Es besteht aus einem DirectDraw-Wrapper, einem Einstellungsprogramm und einem Se
 
 ## Installation
 
-1. **SimsWrap-Setup.exe** aus dem [neuesten Release](https://github.com/unikum-sol/the-sims-windows-10-compatibility-and-widescreen-fix/releases/latest) herunterladen und starten.
-2. Den Spielordner auswählen (den Ordner mit der `Sims.exe`). Das Setup schlägt den Ordner der Originalinstallation vor, wenn es einen findet.
-3. Auf **Installieren** klicken. Das Setup:
+1. **Zuerst die `Sims.exe` ersetzen.** Die Original-CD-Version ist mit SafeDisc geschützt, und das kann Windows 10 nicht ausführen (siehe [Kompatibilität](#kompatibilität)). Das Spiel braucht deshalb eine `Sims.exe` **ohne SafeDisc**:
+   - Die originale `Sims.exe` im Spielordner sichern, zum Beispiel in `Sims.exe.original` umbenennen.
+   - Die SafeDisc-freie `Sims.exe` in den Spielordner kopieren und die alte damit überschreiben. Sie muss zu deiner Spielversion und Sprache passen.
+   - Dieses Projekt stellt eine solche Datei **nicht** bereit. Prüfe, ob du sie bei dir verwenden darfst: In manchen Ländern, zum Beispiel in Deutschland, ist das Umgehen eines Kopierschutzes eingeschränkt.
+   - Ohne diesen Schritt startet das Spiel nicht, auch nicht mit installiertem Wrapper.
+2. **SimsWrap-Setup.exe** aus dem [neuesten Release](https://github.com/unikum-sol/the-sims-windows-10-compatibility-and-widescreen-fix/releases/latest) herunterladen und starten.
+3. Den Spielordner auswählen (den Ordner mit der `Sims.exe`). Das Setup schlägt den Ordner der Originalinstallation vor, wenn es einen findet.
+4. Auf **Installieren** klicken. Das Setup:
    - kopiert `ddraw.dll`, `SimsWrap.dll`, `Die Sims Starter.exe`, diese Anleitung und die Lizenz;
    - sichert eine dort schon vorhandene andere `ddraw.dll`;
    - legt auf Wunsch eine Verknüpfung auf dem Desktop an.
-4. Das Spiel immer über **Die Sims Starter.exe** oder die Desktop-Verknüpfung starten.
+5. Das Spiel immer über **Die Sims Starter.exe** oder die Desktop-Verknüpfung starten.
 
 **Aktualisieren:** Das neue Setup starten und wieder auf **Installieren** klicken. Deine Einstellungen bleiben erhalten.
 
@@ -150,7 +160,7 @@ Die Ergebnisse landen in `bin\`. `SimsWrap-Setup.exe` enthält bereits alle ande
   - Die Breitbild-Stelle wird per Mustersuche gefunden.
   - Wird sie nicht gefunden oder ist der Programmcode gepackt bzw. verschlüsselt, startet das Spiel ohne Rückfrage mit 1024×768.
   - Der Grund steht dann in `SimsWrap.log`.
-- **Kopierschutz:** Den Treiber des CD-Kopierschutzes SafeDisc blockiert Windows 10 seit 2015. Versionen mit SafeDisc starten deshalb unter Windows 10 grundsätzlich nicht. Dieses Projekt löst das nicht und stellt dafür auch nichts bereit.
+- **Kopierschutz:** Den Treiber des CD-Kopierschutzes SafeDisc blockiert Windows 10 seit 2015. Versionen mit SafeDisc starten deshalb unter Windows 10 grundsätzlich nicht. Du brauchst eine `Sims.exe` ohne SafeDisc (siehe Installation, Schritt 1). Dieses Projekt löst das nicht und stellt keine solche Datei bereit.
 - Erweiterungspacks und andere Sprachversionen sind ungetestet. Erfahrungsberichte sind willkommen, gern als Issue.
 - Die Nachbarschafts- und Familienbildschirme sind feste 800×600-Grafiken und haben im Breitbild Ränder.
 

@@ -250,9 +250,13 @@ namespace SimsWrap
                 }
                 catch { }
                 wrapDir = dir;
-                Cfg.Load(Path.Combine(dir, "SimsWrap.ini"));
+                // Eine Desktop-Verknuepfung des Starters startet mit ihrem eigenen Profil (SIMSWRAP_INI)
+                string ini = Environment.GetEnvironmentVariable("SIMSWRAP_INI");
+                if (string.IsNullOrEmpty(ini) || !File.Exists(ini)) ini = Path.Combine(dir, "SimsWrap.ini");
+                Cfg.Load(ini);
                 L.Open(Path.Combine(dir, "SimsWrap.log"));
                 L.W("SimsWrap 1.0.2 geladen. Befehlszeile: " + Environment.CommandLine);
+                L.W("Einstellungen aus " + ini);
                 L.W(string.Format("Config: Enabled={0} Vollbild={1} Monitor='{2}' Ausgabe={3}x{4}@{5} Fenster={6}x{7} Skalierung={8} Weich={9} MaxFps={10}",
                     Cfg.Enabled, Cfg.Fullscreen, Cfg.Monitor, Cfg.OutputW, Cfg.OutputH, Cfg.OutputHz, Cfg.WindowW, Cfg.WindowH, Cfg.Scaling, Cfg.Smooth, Cfg.MaxFps));
                 string gres = Environment.GetEnvironmentVariable("SIMSWRAP_GAMERES"), snote = Environment.GetEnvironmentVariable("SIMSWRAP_STARTERNOTE");

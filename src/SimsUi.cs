@@ -1,0 +1,423 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 the-sims-windows-10-compatibility-and-widescreen-fix contributors
+// This program is free software: you can redistribute it and/or modify it under the terms of the
+// GNU Affero General Public License as published by the Free Software Foundation, either version 3
+// of the License, or (at your option) any later version. It is distributed WITHOUT ANY WARRANTY.
+// See the LICENSE file or <https://www.gnu.org/licenses/>.
+//
+// Shared look for the launcher and the setup, in the style of the game's user interface:
+// dark blue panels, light blue frames, rounded buttons, a comic-style font and a green diamond.
+// Everything is drawn by code; no graphics from the game are used.
+using System;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Drawing.Text;
+using System.Globalization;
+using System.IO;
+using System.Reflection;
+using System.Windows.Forms;
+
+static class SimsTheme
+{
+    public static readonly Color BgTop = Color.FromArgb(38, 72, 150);
+    public static readonly Color BgBottom = Color.FromArgb(10, 24, 70);
+    public static readonly Color PanelFill = Color.FromArgb(150, 8, 20, 62);
+    public static readonly Color PanelBorder = Color.FromArgb(120, 170, 240);
+    public static readonly Color Title = Color.FromArgb(175, 210, 255);
+    public static readonly Color Text = Color.FromArgb(240, 245, 255);
+    public static readonly Color TextDim = Color.FromArgb(150, 170, 215);
+    public static readonly Color Field = Color.FromArgb(14, 32, 88);
+    public static readonly Color FieldBorder = Color.FromArgb(95, 140, 215);
+    public static readonly Color Highlight = Color.FromArgb(70, 125, 215);
+    public static readonly Color Good = Color.FromArgb(140, 235, 110);
+    public static readonly Color Warn = Color.FromArgb(255, 200, 95);
+    public static readonly Color Bad = Color.FromArgb(255, 125, 115);
+
+    static string family;
+    // The game uses a comic-style font; Comic Sans MS ships with Windows. Fallback: Segoe UI.
+    public static string FontFamilyName
+    {
+        get
+        {
+            if (family == null)
+            {
+                family = "Segoe UI";
+                try
+                {
+                    using (var fc = new InstalledFontCollection())
+                        foreach (var f in fc.Families) if (f.Name == "Comic Sans MS") { family = f.Name; break; }
+                }
+                catch { }
+            }
+            return family;
+        }
+    }
+    public static Font Font(float size, FontStyle style = FontStyle.Regular) { return new Font(FontFamilyName, size, style); }
+
+    public static bool German { get { return CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "de"; } }
+
+    public static GraphicsPath Round(RectangleF r, float radius)
+    {
+        var p = new GraphicsPath();
+        float d = Math.Min(radius * 2, Math.Min(r.Width, r.Height));
+        if (d <= 1) { p.AddRectangle(r); return p; }
+        p.AddArc(r.X, r.Y, d, d, 180, 90);
+        p.AddArc(r.Right - d, r.Y, d, d, 270, 90);
+        p.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90);
+        p.AddArc(r.X, r.Bottom - d, d, d, 90, 90);
+        p.CloseFigure();
+        return p;
+    }
+
+    // Green diamond with four shaded faces
+    public static void DrawDiamond(Graphics g, RectangleF r)
+    {
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        float cx = r.X + r.Width / 2, top = r.Y, bottom = r.Bottom, mid = r.Y + r.Height * 0.42f;
+        float left = r.X, right = r.Right, inner = cx + r.Width * 0.12f;
+        var c = new PointF(inner, mid);
+        var faces = new[]
+        {
+            new { P = new[] { new PointF(cx, top), new PointF(left, mid), c }, Col = Color.FromArgb(150, 240, 110) },
+            new { P = new[] { new PointF(cx, top), c, new PointF(right, mid) }, Col = Color.FromArgb(95, 205, 65) },
+            new { P = new[] { new PointF(left, mid), new PointF(cx, bottom), c }, Col = Color.FromArgb(60, 165, 45) },
+            new { P = new[] { c, new PointF(cx, bottom), new PointF(right, mid) }, Col = Color.FromArgb(35, 120, 30) },
+        };
+        foreach (var f in faces) using (var b = new SolidBrush(f.Col)) g.FillPolygon(b, f.P);
+        using (var pen = new Pen(Color.FromArgb(200, 20, 70, 20), Math.Max(1f, r.Width / 28f)))
+            g.DrawPolygon(pen, new[] { new PointF(cx, top), new PointF(right, mid), new PointF(cx, bottom), new PointF(left, mid) });
+    }
+
+    // Colours and fonts for ordinary controls (labels, fields, lists); called once for the whole form
+    public static void Apply(Control root)
+    {
+        foreach (Control c in root.Controls)
+        {
+            if (c is SimsButton || c is SimsBox || c is SimsHeader || c is SimsCheckBox) { }
+            else if (c is ComboBox) StyleCombo((ComboBox)c);
+            else if (c is TextBox || c is NumericUpDown) { c.BackColor = Field; c.ForeColor = Text; if (c is TextBox) ((TextBox)c).BorderStyle = BorderStyle.FixedSingle; else ((NumericUpDown)c).BorderStyle = BorderStyle.FixedSingle; }
+            else if (c is Label) { c.BackColor = Color.Transparent; if (c.ForeColor == SystemColors.ControlText) c.ForeColor = Text; }
+            else if (c is Panel) c.BackColor = Color.Transparent; // TableLayoutPanel, FlowLayoutPanel
+            Apply(c);
+        }
+    }
+
+    public static void StyleCombo(ComboBox cb)
+    {
+        cb.FlatStyle = FlatStyle.Flat;
+        cb.BackColor = Field;
+        cb.ForeColor = Text;
+        cb.DrawMode = DrawMode.OwnerDrawFixed;
+        cb.ItemHeight = cb.Font.Height + 4;
+        cb.DrawItem += (o, e) =>
+        {
+            if (e.Index < 0) return;
+            bool sel = (e.State & DrawItemState.Selected) != 0 && (e.State & DrawItemState.ComboBoxEdit) == 0;
+            using (var b = new SolidBrush(sel ? Highlight : Field)) e.Graphics.FillRectangle(b, e.Bounds);
+            var col = cb.Enabled ? Text : TextDim;
+            TextRenderer.DrawText(e.Graphics, cb.GetItemText(cb.Items[e.Index]), cb.Font, new Rectangle(e.Bounds.X + 3, e.Bounds.Y, e.Bounds.Width - 3, e.Bounds.Height), col,
+                TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+        };
+    }
+
+    // Labels: no grey etched "disabled" text on the dark background, just a dimmer colour
+    public static void SetDim(Label l, bool enabled) { l.ForeColor = enabled ? Text : TextDim; }
+}
+
+// Form with the blue gradient background
+class SimsForm : Form
+{
+    public SimsForm()
+    {
+        SetStyle(ControlStyles.OptimizedDoubleBuffer | ControlStyles.AllPaintingInWmPaint | ControlStyles.ResizeRedraw, true);
+        BackColor = SimsTheme.BgBottom;
+        ForeColor = SimsTheme.Text;
+        Font = SimsTheme.Font(9.5f);
+    }
+    protected override void OnPaintBackground(PaintEventArgs e)
+    {
+        var r = ClientRectangle;
+        if (r.Width <= 0 || r.Height <= 0) return;
+        using (var b = new LinearGradientBrush(r, SimsTheme.BgTop, SimsTheme.BgBottom, LinearGradientMode.Vertical)) e.Graphics.FillRectangle(b, r);
+        // faint diagonal stripes, like the game's panels
+        using (var p = new Pen(Color.FromArgb(10, 255, 255, 255), 6))
+            for (int x = -r.Height; x < r.Width; x += 26) e.Graphics.DrawLine(p, x, r.Height, x + r.Height, 0);
+    }
+}
+
+// Title bar inside the window: diamond, big title, subtitle
+class SimsHeader : Control
+{
+    public string Subtitle;
+    public SimsHeader(string title, string subtitle)
+    {
+        SetStyle(ControlStyles.SupportsTransparentBackColor | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.ResizeRedraw, true);
+        BackColor = Color.Transparent;
+        Text = title; Subtitle = subtitle;
+        Height = 74; Width = 600;
+        Margin = new Padding(3, 0, 3, 10);
+    }
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        var g = e.Graphics;
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+        SimsTheme.DrawDiamond(g, new RectangleF(6, 6, 38, Height - 14));
+        using (var f = SimsTheme.Font(21f, FontStyle.Bold))
+        {
+            using (var sh = new SolidBrush(Color.FromArgb(120, 0, 0, 30))) g.DrawString(Text, f, sh, 58, 3);
+            using (var b = new LinearGradientBrush(new Rectangle(0, 0, 10, 40), Color.White, SimsTheme.Title, LinearGradientMode.Vertical)) g.DrawString(Text, f, b, 56, 1);
+        }
+        using (var f = SimsTheme.Font(9.5f))
+        using (var b = new SolidBrush(SimsTheme.TextDim)) g.DrawString(Subtitle ?? "", f, b, 58, 44);
+        using (var p = new Pen(Color.FromArgb(90, SimsTheme.PanelBorder), 1)) g.DrawLine(p, 56, Height - 2, Width - 4, Height - 2);
+    }
+}
+
+// Rounded panel with a title, used instead of the grey GroupBox
+class SimsBox : GroupBox
+{
+    public SimsBox(string title)
+    {
+        SetStyle(ControlStyles.SupportsTransparentBackColor | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.ResizeRedraw, true);
+        Text = title;
+        BackColor = Color.Transparent;
+        ForeColor = SimsTheme.Text;
+    }
+    public override Rectangle DisplayRectangle
+    {
+        get
+        {
+            int th = TitleFont.Height + 6;
+            return new Rectangle(Padding.Left + 4, th + Padding.Top, Math.Max(0, Width - Padding.Horizontal - 8), Math.Max(0, Height - th - Padding.Vertical - 4));
+        }
+    }
+    // AutoSize: size from the contents plus the own title and frame (the GroupBox calculation assumes the system font)
+    public override Size GetPreferredSize(Size proposed)
+    {
+        int th = TitleFont.Height + 6, w = 0, h = 0;
+        int innerW = proposed.Width > 0 && proposed.Width < 10000 ? proposed.Width - Padding.Horizontal - 8 : 0;
+        foreach (Control c in Controls)
+        {
+            if (!c.Visible) continue;
+            var ps = c.GetPreferredSize(new Size(Math.Max(0, innerW - c.Margin.Horizontal), 0));
+            w = Math.Max(w, ps.Width + c.Margin.Horizontal);
+            h += ps.Height + c.Margin.Vertical;
+        }
+        return new Size(w + Padding.Horizontal + 8, h + th + Padding.Vertical + 4);
+    }
+    Font titleFont;
+    Font TitleFont { get { return titleFont ?? (titleFont = SimsTheme.Font(10.5f, FontStyle.Bold)); } }
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        var g = e.Graphics;
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        int th = TitleFont.Height;
+        var r = new RectangleF(1, th / 2f, Width - 3, Height - th / 2f - 2);
+        using (var path = SimsTheme.Round(r, 10))
+        {
+            using (var b = new SolidBrush(SimsTheme.PanelFill)) g.FillPath(b, path);
+            using (var p = new Pen(SimsTheme.PanelBorder, 1.6f)) g.DrawPath(p, path);
+        }
+        var sz = TextRenderer.MeasureText(Text, TitleFont);
+        var tr = new RectangleF(14, 0, sz.Width + 10, th + 2);
+        using (var path = SimsTheme.Round(tr, (th + 2) / 2f))
+        {
+            using (var b = new LinearGradientBrush(tr, Color.FromArgb(70, 120, 210), Color.FromArgb(25, 55, 140), LinearGradientMode.Vertical)) g.FillPath(b, path);
+            using (var p = new Pen(SimsTheme.PanelBorder, 1.2f)) g.DrawPath(p, path);
+        }
+        TextRenderer.DrawText(g, Text, TitleFont, Rectangle.Round(tr), SimsTheme.Title, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+    }
+}
+
+// Rounded, shiny button; Primary = green like the diamond
+class SimsButton : Button
+{
+    public bool Primary;
+    bool hover, down;
+    public SimsButton()
+    {
+        SetStyle(ControlStyles.SupportsTransparentBackColor | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.ResizeRedraw, true);
+        BackColor = Color.Transparent;
+        ForeColor = Color.White;
+        Font = SimsTheme.Font(10f, FontStyle.Bold);
+        Cursor = Cursors.Hand;
+        Height = 34;
+    }
+    protected override void OnMouseEnter(EventArgs e) { hover = true; Invalidate(); base.OnMouseEnter(e); }
+    protected override void OnMouseLeave(EventArgs e) { hover = false; down = false; Invalidate(); base.OnMouseLeave(e); }
+    protected override void OnMouseDown(MouseEventArgs e) { down = true; Invalidate(); base.OnMouseDown(e); }
+    protected override void OnMouseUp(MouseEventArgs e) { down = false; Invalidate(); base.OnMouseUp(e); }
+    protected override void OnEnabledChanged(EventArgs e) { Invalidate(); base.OnEnabledChanged(e); }
+    protected override void OnGotFocus(EventArgs e) { Invalidate(); base.OnGotFocus(e); }
+    protected override void OnLostFocus(EventArgs e) { Invalidate(); base.OnLostFocus(e); }
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        var g = e.Graphics;
+        if (Parent != null) InvokePaintBackground(this, e); // transparent corners
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        var r = new RectangleF(1.5f, 1.5f, Width - 3.5f, Height - 3.5f);
+        Color top, bot;
+        if (!Enabled) { top = Color.FromArgb(90, 105, 140); bot = Color.FromArgb(55, 65, 95); }
+        else if (Primary) { top = hover ? Color.FromArgb(150, 235, 110) : Color.FromArgb(120, 215, 85); bot = Color.FromArgb(35, 125, 35); }
+        else { top = hover ? Color.FromArgb(125, 175, 245) : Color.FromArgb(95, 145, 230); bot = Color.FromArgb(28, 62, 150); }
+        if (down) { var t = top; top = bot; bot = t; }
+        using (var path = SimsTheme.Round(r, r.Height / 2))
+        {
+            using (var b = new LinearGradientBrush(r, top, bot, LinearGradientMode.Vertical)) g.FillPath(b, path);
+            var gloss = new RectangleF(r.X + r.Height / 4, r.Y + 2, r.Width - r.Height / 2, r.Height * 0.42f);
+            using (var gp = SimsTheme.Round(gloss, gloss.Height / 2))
+            using (var b = new LinearGradientBrush(gloss, Color.FromArgb(Enabled ? 110 : 40, 255, 255, 255), Color.FromArgb(0, 255, 255, 255), LinearGradientMode.Vertical)) g.FillPath(b, gp);
+            using (var p = new Pen(Enabled ? (Focused ? Color.White : Color.FromArgb(200, 225, 255)) : Color.FromArgb(120, 140, 180), Focused ? 2f : 1.4f)) g.DrawPath(p, path);
+        }
+        var tr = Rectangle.Round(r);
+        TextRenderer.DrawText(g, Text, Font, new Rectangle(tr.X + 1, tr.Y + 1, tr.Width, tr.Height), Color.FromArgb(120, 0, 0, 40), TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+        TextRenderer.DrawText(g, Text, Font, tr, Enabled ? Color.White : Color.FromArgb(185, 195, 215), TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+    }
+}
+
+// Check box with a rounded field and a green tick
+class SimsCheckBox : CheckBox
+{
+    public SimsCheckBox()
+    {
+        SetStyle(ControlStyles.SupportsTransparentBackColor | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.ResizeRedraw, true);
+        BackColor = Color.Transparent;
+        ForeColor = SimsTheme.Text;
+        Cursor = Cursors.Hand;
+    }
+    public override Size GetPreferredSize(Size proposed)
+    {
+        var s = TextRenderer.MeasureText(Text, Font);
+        return new Size(s.Width + 28, Math.Max(22, s.Height + 6));
+    }
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        var g = e.Graphics;
+        if (Parent != null) InvokePaintBackground(this, e);
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        int box = 16, y = (Height - box) / 2;
+        var r = new RectangleF(2, y, box, box);
+        using (var path = SimsTheme.Round(r, 4))
+        {
+            using (var b = new LinearGradientBrush(r, SimsTheme.Field, Color.FromArgb(30, 60, 140), LinearGradientMode.Vertical)) g.FillPath(b, path);
+            using (var p = new Pen(Focused ? Color.White : SimsTheme.PanelBorder, 1.4f)) g.DrawPath(p, path);
+        }
+        if (Checked)
+            using (var p = new Pen(Enabled ? SimsTheme.Good : SimsTheme.TextDim, 2.6f) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round })
+                g.DrawLines(p, new[] { new PointF(r.X + 3.5f, r.Y + 8.5f), new PointF(r.X + 7f, r.Y + 12f), new PointF(r.X + 13f, r.Y + 3.5f) });
+        TextRenderer.DrawText(g, Text, Font, new Rectangle(box + 9, 0, Width - box - 9, Height), Enabled ? ForeColor : SimsTheme.TextDim, TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.NoPrefix);
+    }
+}
+
+// Message box in the same look
+static class SimsMsg
+{
+    public static DialogResult Show(IWin32Window owner, string text, string caption, MessageBoxButtons buttons = MessageBoxButtons.OK, MessageBoxIcon icon = MessageBoxIcon.None)
+    {
+        bool de = SimsTheme.German;
+        using (var f = new SimsForm())
+        {
+            f.Text = caption;
+            f.FormBorderStyle = FormBorderStyle.FixedDialog;
+            f.MaximizeBox = false; f.MinimizeBox = false; f.ShowInTaskbar = owner == null;
+            f.StartPosition = owner != null ? FormStartPosition.CenterParent : FormStartPosition.CenterScreen;
+            f.AutoScaleMode = AutoScaleMode.Dpi;
+            f.AutoSize = true; f.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+            f.Padding = new Padding(14);
+            try { var o = owner as Form; if (o != null && o.Icon != null) f.Icon = o.Icon; else f.Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
+            var root = new TableLayoutPanel { ColumnCount = 2, AutoSize = true, BackColor = Color.Transparent };
+            f.Controls.Add(root);
+            var mark = new SymbolBox(icon) { Width = 44, Height = 52, Margin = new Padding(0, 0, 12, 0) };
+            root.Controls.Add(mark, 0, 0);
+            var lbl = new Label { Text = text, AutoSize = true, MaximumSize = new Size(520, 0), ForeColor = SimsTheme.Text, BackColor = Color.Transparent, Margin = new Padding(0, 6, 0, 14) };
+            root.Controls.Add(lbl, 1, 0);
+            var row = new FlowLayoutPanel { FlowDirection = FlowDirection.RightToLeft, AutoSize = true, Dock = DockStyle.Fill, BackColor = Color.Transparent, Margin = new Padding(0) };
+            root.Controls.Add(row, 0, 1);
+            root.SetColumnSpan(row, 2);
+            Func<string, DialogResult, bool, SimsButton> add = (t, r, primary) =>
+            {
+                var b = new SimsButton { Text = t, DialogResult = r, Width = 110, Primary = primary, Margin = new Padding(6, 0, 0, 0) };
+                row.Controls.Add(b);
+                return b;
+            };
+            switch (buttons)
+            {
+                case MessageBoxButtons.YesNo:
+                    f.CancelButton = add(de ? "Nein" : "No", DialogResult.No, false);
+                    f.AcceptButton = add(de ? "Ja" : "Yes", DialogResult.Yes, true);
+                    break;
+                case MessageBoxButtons.OKCancel:
+                    f.CancelButton = add(de ? "Abbrechen" : "Cancel", DialogResult.Cancel, false);
+                    f.AcceptButton = add("OK", DialogResult.OK, true);
+                    break;
+                default:
+                    var ok = add("OK", DialogResult.OK, true);
+                    f.AcceptButton = ok; f.CancelButton = ok;
+                    break;
+            }
+            if (icon == MessageBoxIcon.Error) System.Media.SystemSounds.Hand.Play();
+            else if (icon == MessageBoxIcon.Warning) System.Media.SystemSounds.Exclamation.Play();
+            return owner != null ? f.ShowDialog(owner) : f.ShowDialog();
+        }
+    }
+
+    // Diamond for questions and notes, red/orange sign for errors and warnings
+    class SymbolBox : Control
+    {
+        readonly MessageBoxIcon icon;
+        public SymbolBox(MessageBoxIcon i)
+        {
+            icon = i;
+            SetStyle(ControlStyles.SupportsTransparentBackColor | ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer, true);
+            BackColor = Color.Transparent;
+        }
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            if (icon == MessageBoxIcon.Error || icon == MessageBoxIcon.Warning)
+            {
+                var c = icon == MessageBoxIcon.Error ? Color.FromArgb(220, 60, 50) : Color.FromArgb(240, 170, 40);
+                var r = new RectangleF(4, 8, 34, 34);
+                using (var b = new SolidBrush(c)) g.FillEllipse(b, r);
+                using (var p = new Pen(Color.White, 2)) g.DrawEllipse(p, r);
+                using (var f = SimsTheme.Font(17f, FontStyle.Bold))
+                    TextRenderer.DrawText(g, "!", f, Rectangle.Round(r), Color.White, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+            }
+            else SimsTheme.DrawDiamond(g, new RectangleF(6, 2, 30, 46));
+        }
+    }
+}
+
+// Desktop shortcuts through the Windows Script Host (no extra libraries)
+static class ShellLink
+{
+    public static string Desktop { get { return Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory); } }
+
+    public static void Create(string lnkPath, string target, string args, string workDir, string icon, string description)
+    {
+        Type t = Type.GetTypeFromProgID("WScript.Shell");
+        object shell = Activator.CreateInstance(t);
+        object lnk = t.InvokeMember("CreateShortcut", BindingFlags.InvokeMethod, null, shell, new object[] { lnkPath });
+        Type lt = lnk.GetType();
+        lt.InvokeMember("TargetPath", BindingFlags.SetProperty, null, lnk, new object[] { target });
+        if (!string.IsNullOrEmpty(args)) lt.InvokeMember("Arguments", BindingFlags.SetProperty, null, lnk, new object[] { args });
+        lt.InvokeMember("WorkingDirectory", BindingFlags.SetProperty, null, lnk, new object[] { workDir });
+        if (!string.IsNullOrEmpty(icon)) lt.InvokeMember("IconLocation", BindingFlags.SetProperty, null, lnk, new object[] { icon });
+        if (!string.IsNullOrEmpty(description)) lt.InvokeMember("Description", BindingFlags.SetProperty, null, lnk, new object[] { description });
+        lt.InvokeMember("Save", BindingFlags.InvokeMethod, null, lnk, null);
+    }
+
+    public static string Target(string lnkPath)
+    {
+        try
+        {
+            Type t = Type.GetTypeFromProgID("WScript.Shell");
+            object shell = Activator.CreateInstance(t);
+            object lnk = t.InvokeMember("CreateShortcut", BindingFlags.InvokeMethod, null, shell, new object[] { lnkPath });
+            return lnk.GetType().InvokeMember("TargetPath", BindingFlags.GetProperty, null, lnk, null) as string;
+        }
+        catch { return null; }
+    }
+}

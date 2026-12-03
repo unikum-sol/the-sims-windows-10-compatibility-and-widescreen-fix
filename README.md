@@ -22,6 +22,8 @@ It consists of a DirectDraw wrapper, a settings launcher and a setup program. Th
   - display mode, monitor and resolution;
   - scaling, image filter and frame rate limit;
   - the internal game resolution.
+
+  When you click **Save**, the launcher offers to create a desktop shortcut named after the resolution, for example **The Sims 1920x1080**. It starts the game straight away with exactly these settings, without opening the launcher. Each shortcut keeps its own settings (`SimsWrap_Profile_<resolution>.ini`), so later changes in the launcher do not affect it.
 - **Widescreen:** The game only knows 800×600 and 1024×768. The launcher offers 16:9 (1280×720 to 1920×1080), 16:10 (1280×800 to 1920×1200) and 21:9 (1720×720, 1920×800, 2048×864).
   - The launcher searches Sims.exe for the place where 1024×768 is set.
   - It starts the game suspended and replaces the two values **in memory only**. The exe file is never modified.
@@ -45,7 +47,7 @@ It consists of a DirectDraw wrapper, a settings launcher and a setup program. Th
 
 **Update:** run the new Setup and click **Install** again. Your settings are kept.
 
-**Uninstall:** run Setup, choose the game folder and click **Uninstall**. A previously backed-up `ddraw.dll` is restored.
+**Uninstall:** run Setup, choose the game folder and click **Uninstall**. A previously backed-up `ddraw.dll` is restored. The launcher's desktop shortcuts and their settings files are removed as well.
 
 **Command line (optional):** `SimsWrap-Setup.exe /dir "C:\Games\The Sims" /install /quiet`
 (also `/uninstall` and `/noshortcut`).
@@ -115,6 +117,8 @@ Es besteht aus einem DirectDraw-Wrapper, einem Einstellungsprogramm und einem Se
   - Anzeigemodus, Monitor und Auflösung;
   - Skalierung, Bildfilter und Bildratenbegrenzung;
   - die interne Spielauflösung.
+
+  Beim Klick auf **Speichern** bietet der Starter eine Desktop-Verknüpfung an, die nach der Auflösung benannt ist, zum Beispiel **The Sims 1920x1080**. Sie startet das Spiel sofort mit genau diesen Einstellungen, ohne den Starter zu öffnen. Jede Verknüpfung behält ihre eigenen Einstellungen (`SimsWrap_Profile_<Auflösung>.ini`); spätere Änderungen im Starter ändern sie nicht.
 - **Breitbild:** Das Spiel kennt nur 800×600 und 1024×768. Der Starter bietet 16:9 (1280×720 bis 1920×1080), 16:10 (1280×800 bis 1920×1200) und 21:9 (1720×720, 1920×800, 2048×864) an.
   - Der Starter sucht in der Sims.exe die Stelle, an der 1024×768 festgelegt wird.
   - Er startet das Spiel angehalten und ersetzt die beiden Werte **nur im Arbeitsspeicher**. Die exe-Datei wird nie verändert.
@@ -138,7 +142,7 @@ Es besteht aus einem DirectDraw-Wrapper, einem Einstellungsprogramm und einem Se
 
 **Aktualisieren:** Das neue Setup starten und wieder auf **Installieren** klicken. Deine Einstellungen bleiben erhalten.
 
-**Deinstallieren:** Das Setup starten, den Spielordner auswählen und auf **Deinstallieren** klicken. Eine zuvor gesicherte `ddraw.dll` wird wiederhergestellt.
+**Deinstallieren:** Das Setup starten, den Spielordner auswählen und auf **Deinstallieren** klicken. Eine zuvor gesicherte `ddraw.dll` wird wiederhergestellt. Die Desktop-Verknüpfungen des Starters und ihre Einstellungsdateien werden ebenfalls entfernt.
 
 **Befehlszeile (optional):** `SimsWrap-Setup.exe /dir "C:\Spiele\Die Sims" /install /quiet`
 (außerdem `/uninstall` und `/noshortcut`).

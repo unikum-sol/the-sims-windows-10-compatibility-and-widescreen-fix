@@ -21,7 +21,7 @@ try {
 # Optional local icon (not part of the repository)
 $icon = "$root\src\sims.ico"
 $extra = @(); if (Test-Path $icon) { $extra += "/win32icon:$icon" }
-& $csc /nologo /target:winexe /platform:x86 /optimize+ @extra /r:System.Windows.Forms.dll /r:System.Drawing.dll /out:"$bin\Die Sims Starter.exe" "$root\src\Starter.cs"
+& $csc /nologo /target:winexe /platform:x86 /optimize+ @extra /r:System.Windows.Forms.dll /r:System.Drawing.dll /out:"$bin\Die Sims Starter.exe" "$root\src\Starter.cs" "$root\src\SimsUi.cs"
 if ($LASTEXITCODE) { throw 'Launcher failed' }
 
 # Setup: carries the built files, README and LICENSE as embedded resources
@@ -30,7 +30,7 @@ foreach ($f in 'README.md', 'LICENSE') {
     if (-not (Test-Path "$root\$f")) { throw "$f missing" }
     $res += "/resource:$root\$f,$f"
 }
-& $csc /nologo /target:winexe /platform:x86 /optimize+ @res /r:System.Windows.Forms.dll /r:System.Drawing.dll /out:"$bin\SimsWrap-Setup.exe" "$root\src\Installer.cs"
+& $csc /nologo /target:winexe /platform:x86 /optimize+ @res /r:System.Windows.Forms.dll /r:System.Drawing.dll /out:"$bin\SimsWrap-Setup.exe" "$root\src\Installer.cs" "$root\src\SimsUi.cs"
 if ($LASTEXITCODE) { throw 'Setup failed' }
 
 if (Test-Path "$root\test\DDTest.cs") {

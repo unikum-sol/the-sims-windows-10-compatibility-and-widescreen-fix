@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SimsWrap Setup - installs the SimsWrap DirectDraw wrapper into a The Sims (2000) game folder.
-// Copyright (C) 2026 the-sims-windows-10-widescreen-fix contributors
+// Copyright (C) 2026 the-sims-windows-10-compatibility-and-widescreen-fix contributors
 //
 // This program is free software: you can redistribute it and/or modify it under the terms of the
 // GNU Affero General Public License as published by the Free Software Foundation, either version 3
@@ -22,8 +22,8 @@ using System.Windows.Forms;
 using Microsoft.Win32;
 
 [assembly: AssemblyTitle("SimsWrap Setup")]
-[assembly: AssemblyProduct("the-sims-windows-10-widescreen-fix")]
-[assembly: AssemblyCopyright("Copyright (C) 2026 the-sims-windows-10-widescreen-fix contributors, AGPL-3.0-or-later")]
+[assembly: AssemblyProduct("the-sims-windows-10-compatibility-and-widescreen-fix")]
+[assembly: AssemblyCopyright("Copyright (C) 2026 the-sims-windows-10-compatibility-and-widescreen-fix contributors, AGPL-3.0-or-later")]
 [assembly: AssemblyVersion("1.0.0.0")]
 
 static class T
@@ -275,8 +275,8 @@ class SetupForm : Form
 
         root.Controls.Add(new Label
         {
-            Text = T.S("the-sims-windows-10-widescreen-fix · free software under the GNU AGPL v3 or later · comes with ABSOLUTELY NO WARRANTY.\nUnofficial fan project, not affiliated with Electronic Arts or Maxis.",
-                       "the-sims-windows-10-widescreen-fix · freie Software unter der GNU AGPL v3 oder neuer · OHNE JEDE GEWÄHRLEISTUNG.\nInoffizielles Fan-Projekt, nicht mit Electronic Arts oder Maxis verbunden."),
+            Text = T.S("the-sims-windows-10-compatibility-and-widescreen-fix · free software under the GNU AGPL v3 or later · comes with ABSOLUTELY NO WARRANTY.\nUnofficial fan project, not affiliated with Electronic Arts or Maxis.",
+                       "the-sims-windows-10-compatibility-and-widescreen-fix · freie Software unter der GNU AGPL v3 oder neuer · OHNE JEDE GEWÄHRLEISTUNG.\nInoffizielles Fan-Projekt, nicht mit Electronic Arts oder Maxis verbunden."),
             AutoSize = true, ForeColor = Color.Gray, Font = new Font("Segoe UI", 8f), Margin = new Padding(3, 8, 3, 0)
         });
 

@@ -30,7 +30,7 @@ foreach ($f in 'README.md', 'LICENSE') {
     if (-not (Test-Path "$root\$f")) { throw "$f missing" }
     $res += "/resource:$root\$f,$f"
 }
-& $csc /nologo /target:winexe /platform:x86 /optimize+ @res /r:System.Windows.Forms.dll /r:System.Drawing.dll /out:"$bin\SimsWrap Setup.exe" "$root\src\Installer.cs"
+& $csc /nologo /target:winexe /platform:x86 /optimize+ @res /r:System.Windows.Forms.dll /r:System.Drawing.dll /out:"$bin\SimsWrap-Setup.exe" "$root\src\Installer.cs"
 if ($LASTEXITCODE) { throw 'Setup failed' }
 
 if (Test-Path "$root\test\DDTest.cs") {

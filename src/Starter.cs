@@ -1,5 +1,5 @@
 ﻿// SPDX-License-Identifier: AGPL-3.0-or-later
-// Copyright (C) 2026 the-sims-windows-10-widescreen-fix contributors
+// Copyright (C) 2026 the-sims-windows-10-compatibility-and-widescreen-fix contributors
 // This program is free software: you can redistribute it and/or modify it under the terms of the
 // GNU Affero General Public License as published by the Free Software Foundation, either version 3
 // of the License, or (at your option) any later version. It is distributed WITHOUT ANY WARRANTY.
@@ -266,7 +266,7 @@ partial class StarterForm : Form
         root.Controls.Add(lblStatus);
         root.Controls.Add(new Label
         {
-            Text = "the-sims-windows-10-widescreen-fix · freie Software unter der GNU AGPL v3 oder neuer · OHNE JEDE GEWÄHRLEISTUNG\n(free software under the GNU AGPL v3 or later, ABSOLUTELY NO WARRANTY) · Lizenz: SimsWrap_LICENSE.txt",
+            Text = "the-sims-windows-10-compatibility-and-widescreen-fix · freie Software unter der GNU AGPL v3 oder neuer · OHNE JEDE GEWÄHRLEISTUNG\n(free software under the GNU AGPL v3 or later, ABSOLUTELY NO WARRANTY) · Lizenz: SimsWrap_LICENSE.txt",
             AutoSize = true, ForeColor = Color.Gray, Font = new Font("Segoe UI", 8f), Margin = new Padding(3, 8, 3, 0)
         });
 

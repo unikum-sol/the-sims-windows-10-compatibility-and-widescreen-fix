@@ -1,0 +1,674 @@
+﻿// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 the-sims-windows-10-widescreen-fix contributors
+// This program is free software: you can redistribute it and/or modify it under the terms of the
+// GNU Affero General Public License as published by the Free Software Foundation, either version 3
+// of the License, or (at your option) any later version. It is distributed WITHOUT ANY WARRANTY.
+// See the LICENSE file or <https://www.gnu.org/licenses/>.
+// Die Sims Starter - Einstellungsmenue und Startprogramm
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Drawing;
+using System.IO;
+using System.Linq;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Windows.Forms;
+
+[assembly: System.Reflection.AssemblyTitle("Die Sims Starter")]
+[assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
+
+static class Native
+{
+    [DllImport("user32")] public static extern bool SetProcessDPIAware();
+    [DllImport("user32", CharSet = CharSet.Ansi)] public static extern bool EnumDisplaySettingsA(string dev, int n, ref DEVMODE dm);
+
+    // Prozess angehalten starten, um die Spielaufloesung im Speicher einzutragen
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    public struct STARTUPINFO
+    {
+        public int cb; public string lpReserved, lpDesktop, lpTitle;
+        public int dwX, dwY, dwXSize, dwYSize, dwXCountChars, dwYCountChars, dwFillAttribute, dwFlags;
+        public short wShowWindow, cbReserved2; public IntPtr lpReserved2, hStdInput, hStdOutput, hStdError;
+    }
+    [StructLayout(LayoutKind.Sequential)]
+    public struct PROCESS_INFORMATION { public IntPtr hProcess, hThread; public int dwProcessId, dwThreadId; }
+    [DllImport("kernel32", CharSet = CharSet.Unicode, SetLastError = true)]
+    public static extern bool CreateProcessW(string app, StringBuilder cmd, IntPtr pa, IntPtr ta, bool inherit, int flags, IntPtr env, string dir, ref STARTUPINFO si, out PROCESS_INFORMATION pi);
+    [DllImport("kernel32", SetLastError = true)] public static extern bool ReadProcessMemory(IntPtr h, IntPtr addr, byte[] buf, int n, out IntPtr read);
+    [DllImport("kernel32", SetLastError = true)] public static extern bool WriteProcessMemory(IntPtr h, IntPtr addr, byte[] buf, int n, out IntPtr written);
+    [DllImport("kernel32", SetLastError = true)] public static extern bool VirtualProtectEx(IntPtr h, IntPtr addr, IntPtr size, int prot, out int old);
+    [DllImport("kernel32")] public static extern bool FlushInstructionCache(IntPtr h, IntPtr addr, IntPtr size);
+    [DllImport("kernel32")] public static extern int ResumeThread(IntPtr h);
+    [DllImport("kernel32")] public static extern bool TerminateProcess(IntPtr h, int code);
+    [DllImport("kernel32")] public static extern bool CloseHandle(IntPtr h);
+    [DllImport("ntdll")] public static extern int NtQueryInformationProcess(IntPtr h, int cls, IntPtr[] info, int len, out int retLen);
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Ansi)]
+    public struct DEVMODE
+    {
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string dmDeviceName;
+        public short dmSpecVersion, dmDriverVersion, dmSize, dmDriverExtra;
+        public int dmFields;
+        public int dmPositionX, dmPositionY, dmDisplayOrientation, dmDisplayFixedOutput;
+        public short dmColor, dmDuplex, dmYResolution, dmTTOption, dmCollate;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string dmFormName;
+        public short dmLogPixels;
+        public int dmBitsPerPel, dmPelsWidth, dmPelsHeight, dmDisplayFlags, dmDisplayFrequency;
+        public int dmICMMethod, dmICMIntent, dmMediaType, dmDitherType, dmReserved1, dmReserved2, dmPanningWidth, dmPanningHeight;
+    }
+}
+
+class Item
+{
+    public string Text; public object Value;
+    public Item(string t, object v) { Text = t; Value = v; }
+    public override string ToString() { return Text; }
+}
+
+class Mode { public int W, H, Hz; }
+
+class Settings
+{
+    public bool Enabled = true;
+    public string Mode = "Fullscreen";
+    public string Monitor = "";
+    public int OutputW, OutputH, OutputHz;
+    public int WindowW, WindowH;
+    public string Scaling = "aspect";
+    public string Filter = "smooth";
+    public int MaxFps = 60;
+    public bool Log = true;
+    public int GameW = 1024, GameH = 768;
+    public bool SkipIntro = true, SkipVerify = true, NoSound = false, NoDx6 = false;
+
+    public static Settings Load(string path)
+    {
+        var s = new Settings();
+        if (!File.Exists(path)) return s;
+        foreach (var raw in File.ReadAllLines(path))
+        {
+            var line = raw.Trim();
+            int eq = line.IndexOf('=');
+            if (eq < 0 || line.StartsWith(";") || line.StartsWith("[")) continue;
+            string k = line.Substring(0, eq).Trim().ToLowerInvariant(), v = line.Substring(eq + 1).Trim();
+            int n; int.TryParse(v, out n);
+            switch (k)
+            {
+                case "enabled": s.Enabled = n != 0; break;
+                case "mode": s.Mode = v; break;
+                case "monitor": s.Monitor = v; break;
+                case "outputwidth": s.OutputW = n; break;
+                case "outputheight": s.OutputH = n; break;
+                case "outputrefresh": s.OutputHz = n; break;
+                case "windowwidth": s.WindowW = n; break;
+                case "windowheight": s.WindowH = n; break;
+                case "scaling": s.Scaling = v.ToLowerInvariant(); break;
+                case "filter": s.Filter = v.ToLowerInvariant(); break;
+                case "maxfps": s.MaxFps = n; break;
+                case "log": s.Log = n != 0; break;
+                case "gameresolution":
+                    {
+                        // "1024", "800" (alte Form) oder "BreitexHoehe"
+                        var p = v.ToLowerInvariant().Split('x');
+                        int gw, gh;
+                        if (p.Length == 2 && int.TryParse(p[0], out gw) && int.TryParse(p[1], out gh) && gw >= 640 && gh >= 480 && gw <= 4096 && gh <= 4096) { s.GameW = gw; s.GameH = gh; }
+                        else if (n == 800) { s.GameW = 800; s.GameH = 600; }
+                        else { s.GameW = 1024; s.GameH = 768; }
+                        break;
+                    }
+                case "skipintro": s.SkipIntro = n != 0; break;
+                case "skipverify": s.SkipVerify = n != 0; break;
+                case "nosound": s.NoSound = n != 0; break;
+                case "nodx6": s.NoDx6 = n != 0; break;
+            }
+        }
+        return s;
+    }
+
+    public void Save(string path)
+    {
+        var sb = new StringBuilder();
+        sb.AppendLine("; Einstellungen fuer Die Sims (geschrieben von 'Die Sims Starter')");
+        sb.AppendLine("[Display]");
+        sb.AppendLine("Enabled=" + (Enabled ? 1 : 0));
+        sb.AppendLine("Mode=" + Mode);
+        sb.AppendLine("Monitor=" + Monitor);
+        sb.AppendLine("OutputWidth=" + OutputW);
+        sb.AppendLine("OutputHeight=" + OutputH);
+        sb.AppendLine("OutputRefresh=" + OutputHz);
+        sb.AppendLine("WindowWidth=" + WindowW);
+        sb.AppendLine("WindowHeight=" + WindowH);
+        sb.AppendLine("Scaling=" + Scaling);
+        sb.AppendLine("Filter=" + Filter);
+        sb.AppendLine("MaxFps=" + MaxFps);
+        sb.AppendLine("Log=" + (Log ? 1 : 0));
+        sb.AppendLine("[Game]");
+        sb.AppendLine("GameResolution=" + GameW + "x" + GameH);
+        sb.AppendLine("SkipIntro=" + (SkipIntro ? 1 : 0));
+        sb.AppendLine("SkipVerify=" + (SkipVerify ? 1 : 0));
+        sb.AppendLine("NoSound=" + (NoSound ? 1 : 0));
+        sb.AppendLine("NoDx6=" + (NoDx6 ? 1 : 0));
+        File.WriteAllText(path, sb.ToString(), Encoding.ASCII);
+    }
+}
+
+partial class StarterForm : Form
+{
+    readonly string dir, iniPath, exePath;
+    Settings s;
+
+    ComboBox cbMode, cbMonitor, cbOutput, cbWindow, cbGameRes, cbScaling, cbFilter;
+    NumericUpDown nudFps;
+    CheckBox chkIntro, chkVerify, chkSound, chkLog, chkDx6;
+    Label lblOutput, lblWindow, lblStatus;
+
+    public StarterForm()
+    {
+        dir = AppDomain.CurrentDomain.BaseDirectory;
+        iniPath = Path.Combine(dir, "SimsWrap.ini");
+        exePath = Path.Combine(dir, "Sims.exe");
+        s = Settings.Load(iniPath);
+
+        Text = "Die Sims – Einstellungen";
+        FormBorderStyle = FormBorderStyle.FixedDialog;
+        MaximizeBox = false;
+        StartPosition = FormStartPosition.CenterScreen;
+        AutoScaleMode = AutoScaleMode.Dpi;
+        Font = new Font("Segoe UI", 9.5f);
+        AutoSize = true;
+        AutoSizeMode = AutoSizeMode.GrowAndShrink;
+        Padding = new Padding(12);
+        try { Icon = Icon.ExtractAssociatedIcon(File.Exists(exePath) ? exePath : Application.ExecutablePath); } catch { }
+
+        var root = new TableLayoutPanel { ColumnCount = 1, AutoSize = true, Dock = DockStyle.Fill };
+        Controls.Add(root);
+
+        var title = new Label { Text = "Die Sims", Font = new Font("Segoe UI", 18f, FontStyle.Bold), AutoSize = true, ForeColor = Color.FromArgb(40, 90, 160), Margin = new Padding(3, 0, 3, 0) };
+        var sub = new Label { Text = "Grafik- und Starteinstellungen für Windows 10", AutoSize = true, ForeColor = Color.DimGray, Margin = new Padding(3, 0, 3, 10) };
+        root.Controls.Add(title);
+        root.Controls.Add(sub);
+
+        // ---- Anzeige ----
+        var gAnz = Group("Anzeige");
+        var t = Grid();
+        cbMode = Combo();
+        cbMode.Items.Add(new Item("Vollbild (randlos, auf Monitor skaliert)", "Fullscreen"));
+        cbMode.Items.Add(new Item("Fenster", "Window"));
+        cbMode.Items.Add(new Item("Original-Vollbild (ohne Skalierung, nur 800×600/1024×768)", "Original"));
+        Row(t, "Anzeigemodus:", cbMode);
+
+        cbMonitor = Combo();
+        foreach (var sc in Screen.AllScreens.OrderByDescending(x => x.Primary))
+        {
+            var cur = CurrentMode(sc.DeviceName);
+            string name = string.Format("{0}  –  {1}×{2}{3}", sc.DeviceName.Replace(@"\\.\", ""), cur.W, cur.H, sc.Primary ? "  (Hauptbildschirm)" : "");
+            cbMonitor.Items.Add(new Item(name, sc.DeviceName));
+        }
+        Row(t, "Monitor:", cbMonitor);
+
+        cbOutput = Combo();
+        lblOutput = Row(t, "Bildschirmauflösung:", cbOutput);
+        cbWindow = Combo();
+        lblWindow = Row(t, "Fenstergröße:", cbWindow);
+
+        cbGameRes = Combo();
+        foreach (var g in GameResolutions)
+            cbGameRes.Items.Add(new Item(string.Format("{0}  –  {1} × {2}{3}", g[2] == 0 ? "4:3" : g[2] == 1 ? "16:9" : "16:10", g[0], g[1],
+                g[0] == 1024 && g[1] == 768 ? "  (Original, empfohlen)" : g[0] == 800 ? "  (Original)" : "  (Breitbild)"), g[0] + "x" + g[1]));
+        Row(t, "Spielauflösung (intern):", cbGameRes);
+
+        cbScaling = Combo();
+        cbScaling.Items.Add(new Item("Seitenverhältnis beibehalten (schwarze Ränder)", "aspect"));
+        cbScaling.Items.Add(new Item("Auf ganzen Bildschirm strecken", "stretch"));
+        cbScaling.Items.Add(new Item("Ganzzahlig (pixelgenau)", "integer"));
+        Row(t, "Skalierung:", cbScaling);
+
+        cbFilter = Combo();
+        cbFilter.Items.Add(new Item("Weich (geglättet)", "smooth"));
+        cbFilter.Items.Add(new Item("Scharf (Pixel)", "sharp"));
+        Row(t, "Bildfilter:", cbFilter);
+
+        nudFps = new NumericUpDown { Minimum = 0, Maximum = 240, Width = 80, Anchor = AnchorStyles.Left };
+        var fpsPanel = new FlowLayoutPanel { AutoSize = true, Margin = new Padding(0), WrapContents = false };
+        fpsPanel.Controls.Add(nudFps);
+        fpsPanel.Controls.Add(new Label { Text = "fps  (0 = unbegrenzt)", AutoSize = true, Margin = new Padding(4, 6, 0, 0), ForeColor = Color.DimGray });
+        Row(t, "Bildrate begrenzen:", fpsPanel);
+        gAnz.Controls.Add(t);
+        root.Controls.Add(gAnz);
+
+        // ---- Spiel ----
+        var gSp = Group("Spiel");
+        var flow = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, AutoSize = true, Dock = DockStyle.Fill, Padding = new Padding(6, 4, 6, 4) };
+        chkIntro = new CheckBox { Text = "Intro-Video überspringen", AutoSize = true };
+        chkVerify = new CheckBox { Text = "Systemprüfung beim Start überspringen (empfohlen unter Windows 10)", AutoSize = true };
+        chkSound = new CheckBox { Text = "Ohne Ton und Musik starten (nur bei Soundproblemen)", AutoSize = true };
+        chkDx6 = new CheckBox { Text = "DirectX-6-3D abschalten (-nodx6, nur bei Abstürzen; Dächer fehlen dann)", AutoSize = true };
+        chkLog = new CheckBox { Text = "Protokolldatei SimsWrap.log schreiben (zur Fehlersuche)", AutoSize = true };
+        flow.Controls.AddRange(new Control[] { chkIntro, chkVerify, chkSound, chkDx6, chkLog });
+        gSp.Controls.Add(flow);
+        root.Controls.Add(gSp);
+
+        // ---- Knoepfe ----
+        var buttons = new FlowLayoutPanel { FlowDirection = FlowDirection.RightToLeft, AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(0, 10, 0, 0) };
+        var btnPlay = new Button { Text = "Spielen", Width = 120, Height = 34, Font = new Font(Font, FontStyle.Bold) };
+        var btnSave = new Button { Text = "Speichern", Width = 110, Height = 34 };
+        var btnClose = new Button { Text = "Schließen", Width = 110, Height = 34 };
+        btnPlay.Click += (o, e) => Play();
+        btnSave.Click += (o, e) => { Collect(); s.Save(iniPath); lblStatus.Text = "Einstellungen gespeichert."; };
+        btnClose.Click += (o, e) => Close();
+        buttons.Controls.AddRange(new Control[] { btnPlay, btnSave, btnClose });
+        root.Controls.Add(buttons);
+        AcceptButton = btnPlay;
+        CancelButton = btnClose;
+
+        lblStatus = new Label { AutoSize = true, ForeColor = Color.DimGray, Margin = new Padding(3, 6, 3, 0) };
+        root.Controls.Add(lblStatus);
+        root.Controls.Add(new Label
+        {
+            Text = "the-sims-windows-10-widescreen-fix · freie Software unter der GNU AGPL v3 oder neuer · OHNE JEDE GEWÄHRLEISTUNG\n(free software under the GNU AGPL v3 or later, ABSOLUTELY NO WARRANTY) · Lizenz: SimsWrap_LICENSE.txt",
+            AutoSize = true, ForeColor = Color.Gray, Font = new Font("Segoe UI", 8f), Margin = new Padding(3, 8, 3, 0)
+        });
+
+        cbMode.SelectedIndexChanged += (o, e) => UpdateEnabled();
+        cbMonitor.SelectedIndexChanged += (o, e) => FillResolutions();
+        cbScaling.SelectedIndexChanged += (o, e) => FillWindowSizes();
+        cbGameRes.SelectedIndexChanged += (o, e) => { FillWindowSizes(); UpdateEnabled(); };
+        ApplyToUi();
+
+        if (!File.Exists(exePath)) lblStatus.Text = "Achtung: Sims.exe wurde in diesem Ordner nicht gefunden!";
+        else if (!File.Exists(Path.Combine(dir, "ddraw.dll")) || !File.Exists(Path.Combine(dir, "SimsWrap.dll"))) lblStatus.Text = "Achtung: ddraw.dll / SimsWrap.dll fehlen – Skalierung nicht möglich.";
+        else lblStatus.Text = "Bereit.";
+    }
+
+    // Breite, Hoehe, Seitenverhaeltnis (0 = 4:3, 1 = 16:9, 2 = 16:10)
+    static readonly int[][] GameResolutions = {
+        new[] { 1024, 768, 0 }, new[] { 800, 600, 0 },
+        new[] { 1280, 720, 1 }, new[] { 1366, 768, 1 }, new[] { 1600, 900, 1 }, new[] { 1920, 1080, 1 },
+        new[] { 1280, 800, 2 }, new[] { 1440, 900, 2 }, new[] { 1680, 1050, 2 }, new[] { 1920, 1200, 2 } };
+
+    int[] SelectedGameRes()
+    {
+        var it = cbGameRes.SelectedItem as Item;
+        var p = (it != null ? (string)it.Value : "1024x768").Split('x');
+        return new[] { int.Parse(p[0]), int.Parse(p[1]) };
+    }
+    static bool IsOriginalRes(int w, int h) { return (w == 1024 && h == 768) || (w == 800 && h == 600); }
+
+    static GroupBox Group(string text)
+    {
+        return new GroupBox { Text = text, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Dock = DockStyle.Fill, Padding = new Padding(8, 6, 8, 8), Margin = new Padding(3, 3, 3, 8) };
+    }
+    static TableLayoutPanel Grid()
+    {
+        var t = new TableLayoutPanel { ColumnCount = 2, AutoSize = true, Dock = DockStyle.Fill };
+        t.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        t.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        return t;
+    }
+    static ComboBox Combo() { return new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 400 }; }
+    static Label Row(TableLayoutPanel t, string label, Control c)
+    {
+        var l = new Label { Text = label, AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(3, 7, 10, 3) };
+        t.Controls.Add(l);
+        t.Controls.Add(c);
+        return l;
+    }
+
+    static Mode CurrentMode(string dev)
+    {
+        var dm = new Native.DEVMODE { dmSize = (short)Marshal.SizeOf(typeof(Native.DEVMODE)) };
+        Native.EnumDisplaySettingsA(dev, -1, ref dm);
+        return new Mode { W = dm.dmPelsWidth, H = dm.dmPelsHeight, Hz = dm.dmDisplayFrequency };
+    }
+    static List<Mode> Modes(string dev)
+    {
+        var res = new Dictionary<long, Mode>();
+        var dm = new Native.DEVMODE { dmSize = (short)Marshal.SizeOf(typeof(Native.DEVMODE)) };
+        for (int i = 0; Native.EnumDisplaySettingsA(dev, i, ref dm); i++)
+        {
+            if (dm.dmBitsPerPel < 32 || dm.dmPelsWidth < 800 || dm.dmPelsHeight < 600) continue;
+            long key = ((long)dm.dmPelsWidth << 32) | (uint)dm.dmPelsHeight;
+            Mode m;
+            if (!res.TryGetValue(key, out m)) res[key] = m = new Mode { W = dm.dmPelsWidth, H = dm.dmPelsHeight };
+            if (dm.dmDisplayFrequency > m.Hz) m.Hz = dm.dmDisplayFrequency;
+        }
+        return res.Values.OrderByDescending(m => m.W * m.H).ThenByDescending(m => m.W).ToList();
+    }
+
+    static string Ratio(int w, int h)
+    {
+        double r = (double)w / h;
+        if (Math.Abs(r - 4.0 / 3) < 0.02) return "4:3";
+        if (Math.Abs(r - 5.0 / 4) < 0.02) return "5:4";
+        if (Math.Abs(r - 16.0 / 9) < 0.02) return "16:9";
+        if (Math.Abs(r - 16.0 / 10) < 0.02) return "16:10";
+        if (Math.Abs(r - 21.0 / 9) < 0.05 || Math.Abs(r - 64.0 / 27) < 0.05) return "21:9";
+        return "";
+    }
+
+    string SelectedMonitor() { var it = cbMonitor.SelectedItem as Item; return it != null ? (string)it.Value : Screen.PrimaryScreen.DeviceName; }
+
+    void FillResolutions()
+    {
+        string dev = SelectedMonitor();
+        var cur = CurrentMode(dev);
+        cbOutput.Items.Clear();
+        cbOutput.Items.Add(new Item(string.Format("Desktop-Auflösung beibehalten ({0}×{1}, empfohlen)", cur.W, cur.H), null));
+        foreach (var m in Modes(dev))
+        {
+            string r = Ratio(m.W, m.H);
+            cbOutput.Items.Add(new Item(string.Format("{0} × {1}{2}{3}", m.W, m.H, r.Length > 0 ? "  (" + r + ")" : "", m.Hz > 0 ? "  " + m.Hz + " Hz" : ""), m));
+        }
+        int sel = 0;
+        for (int i = 1; i < cbOutput.Items.Count; i++)
+        {
+            var m = (Mode)((Item)cbOutput.Items[i]).Value;
+            if (m.W == s.OutputW && m.H == s.OutputH) { sel = i; break; }
+        }
+        cbOutput.SelectedIndex = sel;
+        FillWindowSizes();
+    }
+
+    void FillWindowSizes()
+    {
+        string dev = SelectedMonitor();
+        var sc = Screen.AllScreens.FirstOrDefault(x => x.DeviceName == dev) ?? Screen.PrimaryScreen;
+        int maxW = sc.WorkingArea.Width - 20, maxH = sc.WorkingArea.Height - 50;
+        var prev = cbWindow.SelectedItem as Item;
+        int pw = s.WindowW, ph = s.WindowH;
+        if (prev != null && prev.Value != null) { var pm = (Mode)prev.Value; pw = pm.W; ph = pm.H; }
+        cbWindow.Items.Clear();
+        var gr = SelectedGameRes();
+        double ratio = (double)gr[0] / gr[1];
+        string rname = Ratio(gr[0], gr[1]);
+        cbWindow.Items.Add(new Item("Automatisch (größtes passendes " + (rname.Length > 0 ? rname + "-" : "") + "Fenster)", null));
+        var sizes = new List<int[]> {
+            new[] { 800, 600 }, new[] { 1024, 768 }, new[] { 1152, 864 }, new[] { 1280, 960 }, new[] { 1400, 1050 }, new[] { 1440, 1080 }, new[] { 1600, 1200 }, new[] { 1920, 1440 }, new[] { 2048, 1536 }, new[] { 2560, 1920 }, new[] { 2880, 2160 },
+            new[] { 1280, 720 }, new[] { 1366, 768 }, new[] { 1600, 900 }, new[] { 1920, 1080 }, new[] { 2560, 1440 }, new[] { 3840, 2160 },
+            new[] { 1280, 800 }, new[] { 1440, 900 }, new[] { 1680, 1050 }, new[] { 1920, 1200 }, new[] { 2560, 1600 },
+            new[] { 2560, 1080 }, new[] { 3440, 1440 } };
+        var sel = cbScaling.SelectedItem as Item;
+        bool stretch = sel != null && (string)sel.Value == "stretch";
+        int idx = 0;
+        foreach (var z in sizes.OrderBy(z => z[0] * z[1]).ThenBy(z => z[0]))
+        {
+            if (z[0] > maxW || z[1] > maxH) continue;
+            if (!stretch && Math.Abs((double)z[0] / z[1] - ratio) > 0.01) continue;
+            cbWindow.Items.Add(new Item(string.Format("{0} × {1}  ({2})", z[0], z[1], Ratio(z[0], z[1])), new Mode { W = z[0], H = z[1] }));
+            if (z[0] == pw && z[1] == ph) idx = cbWindow.Items.Count - 1;
+        }
+        cbWindow.SelectedIndex = idx;
+    }
+
+    static void SelectByValue(ComboBox cb, object v)
+    {
+        for (int i = 0; i < cb.Items.Count; i++)
+            if (Equals(((Item)cb.Items[i]).Value, v)) { cb.SelectedIndex = i; return; }
+        if (cb.Items.Count > 0) cb.SelectedIndex = 0;
+    }
+
+    void ApplyToUi()
+    {
+        SelectByValue(cbMode, !s.Enabled ? "Original" : s.Mode.Equals("window", StringComparison.OrdinalIgnoreCase) ? "Window" : "Fullscreen");
+        int mi = 0;
+        for (int i = 0; i < cbMonitor.Items.Count; i++)
+            if (string.Equals((string)((Item)cbMonitor.Items[i]).Value, s.Monitor, StringComparison.OrdinalIgnoreCase)) mi = i;
+        SelectByValue(cbScaling, s.Scaling);
+        if (cbMonitor.Items.Count > 0) cbMonitor.SelectedIndex = mi;
+        FillResolutions();
+        SelectByValue(cbGameRes, s.GameW + "x" + s.GameH);
+        if (cbGameRes.SelectedIndex == 0 && !(s.GameW == 1024 && s.GameH == 768))
+        {
+            // Eigene Aufloesung aus der INI (von Hand eingetragen) in die Liste aufnehmen
+            cbGameRes.Items.Add(new Item(string.Format("Eigene  –  {0} × {1}", s.GameW, s.GameH), s.GameW + "x" + s.GameH));
+            cbGameRes.SelectedIndex = cbGameRes.Items.Count - 1;
+        }
+        FillWindowSizes();
+        SelectByValue(cbFilter, s.Filter);
+        nudFps.Value = Math.Max(0, Math.Min(240, s.MaxFps));
+        chkIntro.Checked = s.SkipIntro; chkVerify.Checked = s.SkipVerify; chkSound.Checked = s.NoSound; chkDx6.Checked = s.NoDx6; chkLog.Checked = s.Log;
+        UpdateEnabled();
+    }
+
+    void UpdateEnabled()
+    {
+        string m = (string)((Item)cbMode.SelectedItem).Value;
+        bool wrap = m != "Original";
+        cbOutput.Enabled = lblOutput.Enabled = m == "Fullscreen";
+        cbWindow.Enabled = lblWindow.Enabled = m == "Window";
+        cbMonitor.Enabled = wrap;
+        cbScaling.Enabled = cbFilter.Enabled = nudFps.Enabled = wrap;
+        var gr = SelectedGameRes();
+        if (!wrap && !IsOriginalRes(gr[0], gr[1]) && lblStatus != null)
+            lblStatus.Text = "Hinweis: Breitbild geht nur mit dem Wrapper. Im Original-Vollbild startet das Spiel mit 1024×768.";
+        else if (lblStatus != null && lblStatus.Text.StartsWith("Hinweis: Breitbild")) lblStatus.Text = "";
+    }
+
+    void Collect()
+    {
+        string m = (string)((Item)cbMode.SelectedItem).Value;
+        s.Enabled = m != "Original";
+        s.Mode = m == "Window" ? "Window" : "Fullscreen";
+        s.Monitor = SelectedMonitor();
+        var o = ((Item)cbOutput.SelectedItem).Value as Mode;
+        s.OutputW = o != null ? o.W : 0; s.OutputH = o != null ? o.H : 0; s.OutputHz = o != null ? o.Hz : 0;
+        var w = ((Item)cbWindow.SelectedItem).Value as Mode;
+        s.WindowW = w != null ? w.W : 0; s.WindowH = w != null ? w.H : 0;
+        var gr = SelectedGameRes();
+        s.GameW = gr[0]; s.GameH = gr[1];
+        s.Scaling = (string)((Item)cbScaling.SelectedItem).Value;
+        s.Filter = (string)((Item)cbFilter.SelectedItem).Value;
+        s.MaxFps = (int)nudFps.Value;
+        s.SkipIntro = chkIntro.Checked; s.SkipVerify = chkVerify.Checked; s.NoSound = chkSound.Checked; s.NoDx6 = chkDx6.Checked; s.Log = chkLog.Checked;
+    }
+
+    void Play()
+    {
+        Collect();
+        try { s.Save(iniPath); }
+        catch (Exception e) { MessageBox.Show(this, "Einstellungen konnten nicht gespeichert werden:\n" + e.Message, Text); return; }
+        if (!File.Exists(exePath)) { MessageBox.Show(this, "Sims.exe nicht gefunden:\n" + exePath, Text, MessageBoxButtons.OK, MessageBoxIcon.Error); return; }
+        var args = new List<string>();
+        // Breitbild: Das Spiel kennt nur 800x600 und 1024x768. Es wird mit -r1024x768 gestartet und die
+        // beiden Konstanten 1024/768 werden vor dem Start im Speicher durch die gewuenschte Aufloesung ersetzt.
+        bool wide = s.Enabled && !IsOriginalRes(s.GameW, s.GameH);
+        if (!(s.GameW == 800 && s.GameH == 600)) args.Add("-r1024x768");
+        if (s.SkipIntro) args.Add("-skip_intro");
+        if (s.SkipVerify) args.Add("-skip_verify");
+        if (s.NoSound) args.Add("-nosound");
+        if (s.NoDx6) args.Add("-nodx6");
+        try
+        {
+            // Windows hat fuer Sims.exe automatisch "DWM8And16BitMitigation" eingetragen; die schaltet den
+            // echten Desktop auf 16 Bit um und umgeht den Wrapper. Ueber __COMPAT_LAYER wird sie fuer diesen Start ersetzt.
+            if (s.Enabled) Environment.SetEnvironmentVariable("__COMPAT_LAYER", "HighDpiAware");
+            StartGame(string.Join(" ", args), wide ? s.GameW : 0, wide ? s.GameH : 0);
+            Close();
+        }
+        catch (Exception e)
+        {
+            MessageBox.Show(this, "Spiel konnte nicht gestartet werden:\n" + e.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
+    }
+}
+
+partial class StarterForm
+{
+    // ---- Breitbild-Patch, unabhaengig von der Spielversion ----
+    // Sims.exe setzt nach der Option "-r1024x768" zwei Konstanten (Breite 1024, Hoehe 768). Diese Stellen werden in der
+    // exe-Datei gesucht (ueber den Verweis auf den Text "r1024x768", sonst ueber ein allgemeines Muster) und nach dem
+    // angehaltenen Start im Arbeitsspeicher ersetzt. Klappt etwas nicht, startet das Spiel ohne Rueckfrage mit 1024x768.
+
+    class PatchSite { public int WidthRva, HeightRva; public string How; }
+
+    static PatchSite FindResolutionSite(string exe)
+    {
+        byte[] d = File.ReadAllBytes(exe);
+        int pe = BitConverter.ToInt32(d, 0x3C);
+        if (pe <= 0 || pe + 0xF8 > d.Length || BitConverter.ToInt32(d, pe) != 0x4550) return null;
+        int nsec = BitConverter.ToInt16(d, pe + 6), optSize = BitConverter.ToInt16(d, pe + 20);
+        uint imageBase = BitConverter.ToUInt32(d, pe + 24 + 28);
+        var secs = new List<int[]>(); // va, vsize, rawptr, rawsize, exec
+        for (int i = 0; i < nsec; i++)
+        {
+            int o = pe + 24 + optSize + 40 * i;
+            int vs = BitConverter.ToInt32(d, o + 8), va = BitConverter.ToInt32(d, o + 12), rs = BitConverter.ToInt32(d, o + 16), rp = BitConverter.ToInt32(d, o + 20);
+            int ch = BitConverter.ToInt32(d, o + 36);
+            secs.Add(new[] { va, Math.Max(vs, rs), rp, Math.Min(rs, Math.Max(0, d.Length - rp)), (ch & 0x20000020) != 0 ? 1 : 0 });
+        }
+        Func<int, int> rvaOf = fo => { foreach (var s in secs) if (fo >= s[2] && fo < s[2] + s[3]) return s[0] + fo - s[2]; return -1; };
+
+        // 1. Ueber den Text "r1024x768"
+        byte[] str = Encoding.ASCII.GetBytes("r1024x768\0");
+        for (int i = IndexOf(d, str, 0); i >= 0; i = IndexOf(d, str, i + 1))
+        {
+            int srva = rvaOf(i);
+            if (srva < 0) continue;
+            byte[] push = new byte[5]; push[0] = 0x68; BitConverter.GetBytes((uint)(imageBase + srva)).CopyTo(push, 1);
+            foreach (var s in secs)
+            {
+                if (s[4] == 0) continue;
+                int end = s[2] + s[3];
+                for (int p = IndexOf(d, push, s[2]); p >= 0 && p < end; p = IndexOf(d, push, p + 1))
+                {
+                    int wi = -1, hi = -1;
+                    for (int q = p + 5; q < Math.Min(end, p + 5 + 96) && (wi < 0 || hi < 0); q++)
+                    {
+                        int imm = MovImmOffset(d, q);
+                        if (imm < 0 || imm + 4 > end) continue;
+                        int v = BitConverter.ToInt32(d, imm);
+                        if (v == 1024 && wi < 0) wi = imm; else if (v == 768 && hi < 0) hi = imm;
+                    }
+                    if (wi >= 0 && hi >= 0) return new PatchSite { WidthRva = rvaOf(wi), HeightRva = rvaOf(hi), How = "Verweis auf r1024x768" };
+                }
+            }
+        }
+        // 2. Allgemeines Muster: mov [ebp-x],400h direkt gefolgt von mov [ebp-y],300h (nur wenn eindeutig)
+        PatchSite found = null; int count = 0;
+        foreach (var s in secs)
+        {
+            if (s[4] == 0) continue;
+            for (int p = s[2]; p + 14 <= s[2] + s[3]; p++)
+            {
+                if (d[p] == 0xC7 && d[p + 1] == 0x45 && BitConverter.ToInt32(d, p + 3) == 1024 && d[p + 7] == 0xC7 && d[p + 8] == 0x45 && BitConverter.ToInt32(d, p + 10) == 768)
+                { count++; found = new PatchSite { WidthRva = rvaOf(p + 3), HeightRva = rvaOf(p + 10), How = "Muster" }; }
+            }
+        }
+        return count == 1 ? found : null;
+    }
+
+    // Liefert die Position des 32-Bit-Wertes, wenn bei p ein "mov ziel, imm32" beginnt, sonst -1
+    static int MovImmOffset(byte[] d, int p)
+    {
+        if (p + 11 > d.Length) return -1;
+        if (d[p] >= 0xB8 && d[p] <= 0xBF) return p + 1;                         // mov reg, imm32
+        if (d[p] != 0xC7) return -1;
+        byte m = d[p + 1];
+        int mod = m >> 6, reg = (m >> 3) & 7, rm = m & 7;
+        if (reg != 0) return -1;
+        int len = 2;
+        if (mod == 3) return p + 2;                                              // mov reg, imm32 (C7 C0+r)
+        if (rm == 4) len++;                                                      // SIB
+        if (mod == 0 && rm == 5) len += 4;                                       // [disp32]
+        else if (mod == 1) len += 1;                                             // [reg+disp8]
+        else if (mod == 2) len += 4;                                             // [reg+disp32]
+        else if (mod == 0 && rm == 4 && (d[p + 2] & 7) == 5) len += 4;           // SIB ohne Basis
+        return p + len;
+    }
+
+    static int IndexOf(byte[] d, byte[] pat, int start)
+    {
+        for (int i = Math.Max(0, start); i <= d.Length - pat.Length; i++)
+        {
+            if (d[i] != pat[0]) continue;
+            int k = 1; while (k < pat.Length && d[i + k] == pat[k]) k++;
+            if (k == pat.Length) return i;
+        }
+        return -1;
+    }
+
+    void StartGame(string args, int gw, int gh)
+    {
+        string note = null;
+        PatchSite site = null;
+        if (gw > 0)
+        {
+            try { site = FindResolutionSite(exePath); } catch (Exception e) { note = "Analyse der Sims.exe fehlgeschlagen: " + e.Message; }
+            if (site == null && note == null) note = "In dieser Sims.exe wurde die Aufloesungs-Stelle nicht gefunden.";
+        }
+        if (site != null)
+        {
+            Environment.SetEnvironmentVariable("SIMSWRAP_GAMERES", gw + "x" + gh);
+            string err = Launch(args, p => PatchInMemory(p, site, gw, gh));
+            if (err == null) return;
+            note = err;
+        }
+        // Ohne Breitbild (oder nicht moeglich): normal mit 1024x768 starten, ohne Rueckfrage
+        Environment.SetEnvironmentVariable("SIMSWRAP_GAMERES", null);
+        if (note != null) Environment.SetEnvironmentVariable("SIMSWRAP_STARTERNOTE", "Breitbild " + gw + "x" + gh + " nicht moeglich, Start mit 1024x768. " + note);
+        Launch(args, null);
+    }
+
+    // Startet das Spiel. Mit patch: angehalten starten, patch ausfuehren; liefert der einen Fehler, wird der Prozess beendet.
+    string Launch(string args, Func<IntPtr, string> patch)
+    {
+        var si = new Native.STARTUPINFO { cb = Marshal.SizeOf(typeof(Native.STARTUPINFO)) };
+        Native.PROCESS_INFORMATION pi;
+        var cmd = new StringBuilder("\"" + exePath + "\" " + args);
+        const int CREATE_SUSPENDED = 4;
+        if (!Native.CreateProcessW(exePath, cmd, IntPtr.Zero, IntPtr.Zero, false, patch != null ? CREATE_SUSPENDED : 0, IntPtr.Zero, dir, ref si, out pi))
+            throw new System.ComponentModel.Win32Exception();
+        try
+        {
+            if (patch == null) return null;
+            string err;
+            try { err = patch(pi.hProcess); } catch (Exception e) { err = e.Message; }
+            if (err != null) { Native.TerminateProcess(pi.hProcess, 1); return err; }
+            Native.ResumeThread(pi.hThread);
+            return null;
+        }
+        finally { Native.CloseHandle(pi.hThread); Native.CloseHandle(pi.hProcess); }
+    }
+
+    static string PatchInMemory(IntPtr hp, PatchSite site, int w, int h)
+    {
+        // Tatsaechliche Ladeadresse aus dem PEB (meist 0x400000)
+        var pbi = new IntPtr[6]; int rl;
+        if (Native.NtQueryInformationProcess(hp, 0, pbi, IntPtr.Size * 6, out rl) != 0) return "Prozessinformationen nicht lesbar.";
+        var buf = new byte[4]; IntPtr n;
+        if (!Native.ReadProcessMemory(hp, new IntPtr(pbi[1].ToInt64() + 8), buf, 4, out n)) return "PEB nicht lesbar.";
+        long baseAddr = BitConverter.ToUInt32(buf, 0);
+        string e1 = WriteInt(hp, new IntPtr(baseAddr + site.WidthRva), 1024, w);
+        if (e1 != null) return e1;
+        string e2 = WriteInt(hp, new IntPtr(baseAddr + site.HeightRva), 768, h);
+        if (e2 != null) { WriteInt(hp, new IntPtr(baseAddr + site.WidthRva), w, 1024); return e2; }
+        return null;
+    }
+
+    static string WriteInt(IntPtr hp, IntPtr addr, int expect, int value)
+    {
+        var cur = new byte[4]; IntPtr n;
+        if (!Native.ReadProcessMemory(hp, addr, cur, 4, out n)) return "Speicher nicht lesbar.";
+        // Weicht der Speicher von der Datei ab (gepackte oder verschluesselte exe), wird nichts veraendert
+        if (BitConverter.ToInt32(cur, 0) != expect) return "Programmcode im Speicher weicht von der Datei ab (gepackte oder geschuetzte exe).";
+        int old;
+        Native.VirtualProtectEx(hp, addr, new IntPtr(4), 0x40, out old);
+        bool ok = Native.WriteProcessMemory(hp, addr, BitConverter.GetBytes(value), 4, out n);
+        Native.VirtualProtectEx(hp, addr, new IntPtr(4), old, out old);
+        Native.FlushInstructionCache(hp, addr, new IntPtr(4));
+        return ok ? null : "Speicher nicht beschreibbar.";
+    }
+}
+
+static class Program
+{
+    [STAThread]
+    static void Main()
+    {
+        try { Native.SetProcessDPIAware(); } catch { }
+        Application.EnableVisualStyles();
+        Application.SetCompatibleTextRenderingDefault(false);
+        Application.Run(new StarterForm());
+    }
+}

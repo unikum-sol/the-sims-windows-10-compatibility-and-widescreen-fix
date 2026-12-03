@@ -1,0 +1,28 @@
+# Build-Ausgaben
+bin/
+test/*.exe
+test/*.dll
+
+# Laufzeitdateien des Wrappers
+*.log
+SimsWrap_Cache/
+*.anf
+SimsWrap_foto.bmp
+
+# Spieldateien von EA/Maxis - niemals einchecken
+*.ico
+Sims.exe
+Sims_*.exe
+Clokspl.exe
+GameData/
+UIGraphics/
+SoundData/
+Music/
+UserData/
+Downloads/
+*.far
+*.iff
+*.bmp
+*.tga
+*.jpg
+*.png

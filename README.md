@@ -1,0 +1,169 @@
+<a id="english"></a>
+
+# The Sims – Windows 10 Fix & Widescreen (16:9 / 16:10)
+
+**English** · [Deutsch](#deutsch)
+
+A DirectDraw wrapper, a settings launcher and a setup program that make **The Sims (2000)** run on Windows 10:
+in borderless fullscreen or in a window, scaled to modern monitor resolutions and, if you like, in **16:9 or 16:10**.
+
+> **Note:** This is an unofficial fan project. It is not affiliated with Electronic Arts or Maxis.
+> "The Sims" ("Die Sims") is a trademark of Electronic Arts Inc.
+> This repository contains **no game files**. You need your own, legally obtained copy of the game.
+
+## What it does
+
+- **ddraw.dll + SimsWrap.dll** replace DirectDraw for the game:
+  - The game believes it runs exclusively at 800×600 or 1024×768 with 16-bit colour.
+  - In reality it runs in a normal window. The picture is scaled, and the desktop resolution stays unchanged.
+  - Mouse coordinates are converted to match.
+  - Several Windows 10 problems are worked around: reset DirectDraw function tables, Direct3D imports from ddraw.dll and 32-bit surfaces.
+- **Die Sims Starter.exe** is a settings launcher. There you choose:
+  - display mode, monitor and resolution;
+  - scaling, image filter and frame rate limit;
+  - the internal game resolution.
+- **Widescreen:** The game only knows 800×600 and 1024×768.
+  - The launcher searches Sims.exe for the place where 1024×768 is set.
+  - It starts the game suspended and replaces the two values **in memory only**. The exe file is never modified.
+  - The wrapper widens the catalog bar in buy, build and live mode at runtime from the original graphic. The result is stored in `SimsWrap_Cache`.
+- **SimsWrap Setup.exe** is a graphical installer. It copies all files into your game folder.
+
+## Installation
+
+1. Download **SimsWrap Setup.exe** from the [latest release](https://github.com/unikum-sol/the-sims-windows-10-widescreen-fix/releases/latest) and run it.
+2. Choose the game folder (the folder that contains `Sims.exe`). Setup suggests the folder from the original installation if it finds one.
+3. Click **Install**. Setup:
+   - copies `ddraw.dll`, `SimsWrap.dll`, `Die Sims Starter.exe`, this guide and the licence;
+   - backs up a different `ddraw.dll` that is already there;
+   - creates a desktop shortcut if you want one.
+4. Always start the game with **Die Sims Starter.exe** or the desktop shortcut.
+
+**Update:** run the new Setup and click **Install** again. Your settings are kept.
+
+**Uninstall:** run Setup, choose the game folder and click **Uninstall**. A previously backed-up `ddraw.dll` is restored.
+
+**Command line (optional):** `"SimsWrap Setup.exe" /dir "C:\Games\The Sims" /install /quiet`
+(also `/uninstall` and `/noshortcut`).
+
+If the game folder needs administrator rights, for example under `C:\Program Files`, Setup offers to restart as administrator.
+
+## Building
+
+Needs only the .NET Framework 4.x that ships with Windows 10:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File build.ps1
+```
+
+The results are placed in `bin\`. `SimsWrap Setup.exe` already contains all other files.
+
+## Compatibility
+
+- Developed and tested with the German version of the base game (build of 06.01.2000) on Windows 10 22H2.
+- The wrapper is not tied to one game version:
+  - The widescreen spot is found by pattern search.
+  - If it is not found, or if the program code is packed or encrypted, the game starts at 1024×768 without asking.
+  - The reason is then written to `SimsWrap.log`.
+- **Copy protection:** Windows 10 has blocked the driver of the CD copy protection SafeDisc since 2015. Versions with SafeDisc therefore cannot start on Windows 10 at all. This project does not solve that and provides nothing for it.
+- Expansion packs and other language versions are untested. Reports are welcome, preferably as an issue.
+- The neighbourhood and family screens are fixed 800×600 graphics and have borders in widescreen.
+
+## Troubleshooting
+
+- With `Log=1` in `SimsWrap.ini`, the wrapper writes `SimsWrap.log` into the game folder.
+- An empty file `SimsWrap_foto.anf` in the game folder saves the current game picture as `SimsWrap_foto.bmp`.
+- An empty file `SimsWrap_maustrace.anf` records the next 400 mouse positions in the log.
+- Choose "Original-Vollbild" (original fullscreen) in the launcher to switch the wrapper off.
+
+## Licence
+
+Copyright (C) 2026 the-sims-windows-10-widescreen-fix contributors.
+
+This program is free software under the **GNU Affero General Public License, version 3 or (at your option) any later version**, see [LICENSE](LICENSE).
+It comes with ABSOLUTELY NO WARRANTY. The licence applies only to the code in this repository, not to the game.
+
+---
+
+<a id="deutsch"></a>
+
+# Die Sims – Windows-10-Fix & Breitbild (16:9 / 16:10)
+
+[English](#english) · **Deutsch**
+
+Ein DirectDraw-Wrapper, ein Einstellungsprogramm und ein Setup, mit denen **Die Sims (2000)** unter Windows 10 läuft:
+im randlosen Vollbild oder im Fenster, auf moderne Monitorauflösungen skaliert und auf Wunsch in **16:9 oder 16:10**.
+
+> **Hinweis:** Dies ist ein inoffizielles Fan-Projekt. Es ist nicht mit Electronic Arts oder Maxis verbunden.
+> „Die Sims“ („The Sims“) ist eine Marke von Electronic Arts Inc.
+> Dieses Repository enthält **keine Spieldateien**. Du brauchst eine eigene, rechtmäßig erworbene Kopie des Spiels.
+
+## Was es macht
+
+- **ddraw.dll + SimsWrap.dll** ersetzen DirectDraw für das Spiel:
+  - Das Spiel glaubt, es laufe exklusiv in 800×600 oder 1024×768 mit 16 Bit.
+  - In Wirklichkeit läuft es in einem normalen Fenster. Das Bild wird skaliert, und die Desktop-Auflösung bleibt unverändert.
+  - Mauskoordinaten werden passend umgerechnet.
+  - Mehrere Windows-10-Probleme sind umgangen: zurückgesetzte DirectDraw-Funktionstabellen, Direct3D-Importe aus ddraw.dll und 32-Bit-Surfaces.
+- **Die Sims Starter.exe** ist ein Einstellungsprogramm. Dort wählst du:
+  - Anzeigemodus, Monitor und Auflösung;
+  - Skalierung, Bildfilter und Bildratenbegrenzung;
+  - die interne Spielauflösung.
+- **Breitbild:** Das Spiel kennt nur 800×600 und 1024×768.
+  - Der Starter sucht in der Sims.exe die Stelle, an der 1024×768 festgelegt wird.
+  - Er startet das Spiel angehalten und ersetzt die beiden Werte **nur im Arbeitsspeicher**. Die exe-Datei wird nie verändert.
+  - Die Katalogleiste im Kauf-, Bau- und Lebensmodus verbreitert der Wrapper zur Laufzeit aus der Originalgrafik. Das Ergebnis liegt in `SimsWrap_Cache`.
+- **SimsWrap Setup.exe** ist ein grafisches Installationsprogramm. Es kopiert alle Dateien in deinen Spielordner.
+
+## Installation
+
+1. **SimsWrap Setup.exe** aus dem [neuesten Release](https://github.com/unikum-sol/the-sims-windows-10-widescreen-fix/releases/latest) herunterladen und starten.
+2. Den Spielordner auswählen (den Ordner mit der `Sims.exe`). Das Setup schlägt den Ordner der Originalinstallation vor, wenn es einen findet.
+3. Auf **Installieren** klicken. Das Setup:
+   - kopiert `ddraw.dll`, `SimsWrap.dll`, `Die Sims Starter.exe`, diese Anleitung und die Lizenz;
+   - sichert eine dort schon vorhandene andere `ddraw.dll`;
+   - legt auf Wunsch eine Verknüpfung auf dem Desktop an.
+4. Das Spiel immer über **Die Sims Starter.exe** oder die Desktop-Verknüpfung starten.
+
+**Aktualisieren:** Das neue Setup starten und wieder auf **Installieren** klicken. Deine Einstellungen bleiben erhalten.
+
+**Deinstallieren:** Das Setup starten, den Spielordner auswählen und auf **Deinstallieren** klicken. Eine zuvor gesicherte `ddraw.dll` wird wiederhergestellt.
+
+**Befehlszeile (optional):** `"SimsWrap Setup.exe" /dir "C:\Spiele\Die Sims" /install /quiet`
+(außerdem `/uninstall` und `/noshortcut`).
+
+Braucht der Spielordner Administratorrechte, zum Beispiel unter `C:\Programme`, bietet das Setup an, sich als Administrator neu zu starten.
+
+## Bauen
+
+Benötigt nur das .NET Framework 4.x, das bei Windows 10 dabei ist:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File build.ps1
+```
+
+Die Ergebnisse landen in `bin\`. `SimsWrap Setup.exe` enthält bereits alle anderen Dateien.
+
+## Kompatibilität
+
+- Entwickelt und getestet mit der deutschen Version des Grundspiels (Build vom 06.01.2000) unter Windows 10 22H2.
+- Der Wrapper hängt nicht an einer bestimmten Spielversion:
+  - Die Breitbild-Stelle wird per Mustersuche gefunden.
+  - Wird sie nicht gefunden oder ist der Programmcode gepackt bzw. verschlüsselt, startet das Spiel ohne Rückfrage mit 1024×768.
+  - Der Grund steht dann in `SimsWrap.log`.
+- **Kopierschutz:** Den Treiber des CD-Kopierschutzes SafeDisc blockiert Windows 10 seit 2015. Versionen mit SafeDisc starten deshalb unter Windows 10 grundsätzlich nicht. Dieses Projekt löst das nicht und stellt dafür auch nichts bereit.
+- Erweiterungspacks und andere Sprachversionen sind ungetestet. Erfahrungsberichte sind willkommen, gern als Issue.
+- Die Nachbarschafts- und Familienbildschirme sind feste 800×600-Grafiken und haben im Breitbild Ränder.
+
+## Fehlersuche
+
+- Mit `Log=1` in der `SimsWrap.ini` schreibt der Wrapper `SimsWrap.log` in den Spielordner.
+- Eine leere Datei `SimsWrap_foto.anf` im Spielordner speichert das aktuelle Spielbild als `SimsWrap_foto.bmp`.
+- Eine leere Datei `SimsWrap_maustrace.anf` zeichnet die nächsten 400 Mauspositionen im Protokoll auf.
+- Im Starter „Original-Vollbild“ wählen: Dann ist der Wrapper aus.
+
+## Lizenz
+
+Copyright (C) 2026 the-sims-windows-10-widescreen-fix contributors.
+
+Dieses Programm ist freie Software unter der **GNU Affero General Public License, Version 3 oder (nach deiner Wahl) jeder späteren Version**, siehe [LICENSE](LICENSE).
+Es wird OHNE JEDE GEWÄHRLEISTUNG bereitgestellt. Die Lizenz gilt nur für den Code in diesem Repository, nicht für das Spiel.

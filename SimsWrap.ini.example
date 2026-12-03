@@ -1,0 +1,29 @@
+; Beispiel-Einstellungen. Normalerweise schreibt "Die Sims Starter.exe" diese Datei als SimsWrap.ini.
+[Display]
+; 0 = Wrapper aus (Original-DirectDraw von Windows)
+Enabled=1
+; Fullscreen = randloses Vollbild, Window = Fenster
+Mode=Fullscreen
+; Leer = Hauptbildschirm, sonst z. B. \\.\DISPLAY2
+Monitor=
+; 0 = Desktop-Aufloesung beibehalten
+OutputWidth=0
+OutputHeight=0
+OutputRefresh=0
+; Nur im Fenstermodus; 0 = automatisch
+WindowWidth=0
+WindowHeight=0
+; aspect = Seitenverhaeltnis beibehalten, stretch = strecken, integer = ganzzahlig
+Scaling=aspect
+; smooth = weich, sharp = scharf
+Filter=smooth
+; 0 = unbegrenzt
+MaxFps=60
+Log=1
+[Game]
+; 1024x768 oder 800x600 (Original), Breitbild z. B. 1280x720, 1920x1080, 1280x800, 1920x1200
+GameResolution=1024x768
+SkipIntro=1
+SkipVerify=1
+NoSound=0
+NoDx6=0

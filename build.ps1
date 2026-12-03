@@ -1,0 +1,40 @@
+﻿# SPDX-License-Identifier: AGPL-3.0-or-later
+# Builds SimsWrap.dll (C#), ddraw.dll (IL exports), the launcher, the setup and the test program.
+# Needs only the .NET Framework 4.x that ships with Windows 10.
+$ErrorActionPreference = 'Stop'
+$root = $PSScriptRoot
+$fw   = 'C:\Windows\Microsoft.NET\Framework\v4.0.30319'
+$csc  = Join-Path $fw 'csc.exe'
+$ilasm = Join-Path $fw 'ilasm.exe'
+$bin  = Join-Path $root 'bin'
+New-Item -ItemType Directory -Force $bin | Out-Null
+
+& $csc /nologo /target:library /platform:x86 /unsafe /optimize+ /out:"$bin\SimsWrap.dll" "$root\src\SimsWrap.cs"
+if ($LASTEXITCODE) { throw 'SimsWrap.dll failed' }
+
+Push-Location $bin
+try {
+    & $ilasm /nologo /quiet /dll /output:"$bin\ddraw.dll" "$root\src\ddraw.il"
+    if ($LASTEXITCODE) { throw 'ddraw.dll failed' }
+} finally { Pop-Location }
+
+# Optional local icon (not part of the repository)
+$icon = "$root\src\sims.ico"
+$extra = @(); if (Test-Path $icon) { $extra += "/win32icon:$icon" }
+& $csc /nologo /target:winexe /platform:x86 /optimize+ @extra /r:System.Windows.Forms.dll /r:System.Drawing.dll /out:"$bin\Die Sims Starter.exe" "$root\src\Starter.cs"
+if ($LASTEXITCODE) { throw 'Launcher failed' }
+
+# Setup: carries the built files, README and LICENSE as embedded resources
+$res = @("/resource:$bin\ddraw.dll,ddraw.dll", "/resource:$bin\SimsWrap.dll,SimsWrap.dll", "/resource:$bin\Die Sims Starter.exe,Starter.exe")
+foreach ($f in 'README.md', 'LICENSE') {
+    if (-not (Test-Path "$root\$f")) { throw "$f missing" }
+    $res += "/resource:$root\$f,$f"
+}
+& $csc /nologo /target:winexe /platform:x86 /optimize+ @res /r:System.Windows.Forms.dll /r:System.Drawing.dll /out:"$bin\SimsWrap Setup.exe" "$root\src\Installer.cs"
+if ($LASTEXITCODE) { throw 'Setup failed' }
+
+if (Test-Path "$root\test\DDTest.cs") {
+    & $csc /nologo /target:winexe /platform:x86 /unsafe /optimize+ /r:System.Windows.Forms.dll /r:System.Drawing.dll /out:"$root\test\DDTest.exe" "$root\test\DDTest.cs"
+    if ($LASTEXITCODE) { throw 'Test program failed' }
+}
+Write-Host 'Build OK'

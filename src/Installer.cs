@@ -1,0 +1,413 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// SimsWrap Setup - installs the SimsWrap DirectDraw wrapper into a The Sims (2000) game folder.
+// Copyright (C) 2026 the-sims-windows-10-widescreen-fix contributors
+//
+// This program is free software: you can redistribute it and/or modify it under the terms of the
+// GNU Affero General Public License as published by the Free Software Foundation, either version 3
+// of the License, or (at your option) any later version. This program is distributed WITHOUT ANY
+// WARRANTY. See the LICENSE file or <https://www.gnu.org/licenses/>.
+//
+// Command line (optional):  /dir "<game folder>"  /install  /uninstall  /quiet  /noshortcut
+using System;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.Diagnostics;
+using System.Drawing;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Text;
+using System.Windows.Forms;
+using Microsoft.Win32;
+
+[assembly: AssemblyTitle("SimsWrap Setup")]
+[assembly: AssemblyProduct("the-sims-windows-10-widescreen-fix")]
+[assembly: AssemblyCopyright("Copyright (C) 2026 the-sims-windows-10-widescreen-fix contributors, AGPL-3.0-or-later")]
+[assembly: AssemblyVersion("1.0.0.0")]
+
+static class T
+{
+    public static readonly bool De = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "de";
+    public static string S(string en, string de) { return De ? de : en; }
+}
+
+// Files carried inside this exe as resources: resource name -> file name in the game folder
+static class Payload
+{
+    public static readonly string[][] Files =
+    {
+        new[] { "ddraw.dll", "ddraw.dll" },
+        new[] { "SimsWrap.dll", "SimsWrap.dll" },
+        new[] { "Starter.exe", "Die Sims Starter.exe" },
+        new[] { "README.md", "SimsWrap_README.md" },
+        new[] { "LICENSE", "SimsWrap_LICENSE.txt" },
+    };
+    public const string StarterFile = "Die Sims Starter.exe";
+    public const string ForeignDdrawBackup = "ddraw.dll.before-simswrap";
+
+    public static Stream Open(string res)
+    {
+        return Assembly.GetExecutingAssembly().GetManifestResourceStream(res);
+    }
+    public static bool Complete()
+    {
+        return Files.All(f => Open(f[0]) != null);
+    }
+}
+
+class Installer
+{
+    public readonly List<string> Log = new List<string>();
+    void W(string s) { Log.Add(s); }
+
+    // Is the ddraw.dll in the folder our own export stub? (it references the SimsWrap assembly)
+    public static bool IsOurDdraw(string path)
+    {
+        try
+        {
+            byte[] d = File.ReadAllBytes(path);
+            if (d.Length > 4 * 1024 * 1024) return false;
+            byte[] pat = Encoding.ASCII.GetBytes("SimsWrap");
+            for (int i = 0; i <= d.Length - pat.Length; i++)
+            {
+                int k = 0; while (k < pat.Length && d[i + k] == pat[k]) k++;
+                if (k == pat.Length) return true;
+            }
+        }
+        catch { }
+        return false;
+    }
+
+    public static bool IsInstalled(string dir)
+    {
+        return File.Exists(Path.Combine(dir, "SimsWrap.dll")) && File.Exists(Path.Combine(dir, "ddraw.dll")) && IsOurDdraw(Path.Combine(dir, "ddraw.dll"));
+    }
+
+    public void Install(string dir, bool shortcut)
+    {
+        Directory.CreateDirectory(dir);
+        string ddraw = Path.Combine(dir, "ddraw.dll");
+        if (File.Exists(ddraw) && !IsOurDdraw(ddraw))
+        {
+            string bak = Path.Combine(dir, Payload.ForeignDdrawBackup);
+            if (!File.Exists(bak)) { File.Copy(ddraw, bak); W(T.S("Existing foreign ddraw.dll backed up as ", "Vorhandene fremde ddraw.dll gesichert als ") + Payload.ForeignDdrawBackup); }
+        }
+        foreach (var f in Payload.Files)
+        {
+            string dst = Path.Combine(dir, f[1]);
+            using (var src = Payload.Open(f[0]))
+            {
+                if (src == null) throw new Exception(T.S("Setup is incomplete, missing: ", "Setup ist unvollständig, es fehlt: ") + f[0]);
+                string tmp = dst + ".new";
+                using (var o = File.Create(tmp)) src.CopyTo(o);
+                if (File.Exists(dst)) { File.SetAttributes(dst, FileAttributes.Normal); File.Delete(dst); }
+                File.Move(tmp, dst);
+            }
+            W(T.S("Copied: ", "Kopiert: ") + f[1]);
+        }
+        // Old generated graphics would no longer match a new wrapper version
+        string cache = Path.Combine(dir, "SimsWrap_Cache");
+        if (Directory.Exists(cache)) { try { Directory.Delete(cache, true); W(T.S("Cleared SimsWrap_Cache", "SimsWrap_Cache geleert")); } catch { } }
+        if (File.Exists(Path.Combine(dir, "SimsWrap.ini"))) W(T.S("Existing settings (SimsWrap.ini) kept", "Vorhandene Einstellungen (SimsWrap.ini) beibehalten"));
+        if (!File.Exists(Path.Combine(dir, "Sims.exe"))) W(T.S("Note: no Sims.exe found in this folder.", "Hinweis: In diesem Ordner wurde keine Sims.exe gefunden."));
+        if (shortcut)
+        {
+            try { CreateShortcut(dir); W(T.S("Desktop shortcut created", "Verknüpfung auf dem Desktop angelegt")); }
+            catch (Exception e) { W(T.S("Desktop shortcut not possible: ", "Desktop-Verknüpfung nicht möglich: ") + e.Message); }
+        }
+    }
+
+    public void Uninstall(string dir)
+    {
+        string ddraw = Path.Combine(dir, "ddraw.dll");
+        if (File.Exists(ddraw) && IsOurDdraw(ddraw)) { File.Delete(ddraw); W(T.S("Removed: ddraw.dll", "Entfernt: ddraw.dll")); }
+        foreach (var f in Payload.Files.Skip(1))
+        {
+            string p = Path.Combine(dir, f[1]);
+            if (File.Exists(p)) { File.Delete(p); W(T.S("Removed: ", "Entfernt: ") + f[1]); }
+        }
+        foreach (var extra in new[] { "SimsWrap.ini", "SimsWrap.log", "SimsWrap_foto.bmp", "SimsWrap_foto.anf", "SimsWrap_maustrace.anf" })
+        {
+            string p = Path.Combine(dir, extra);
+            if (File.Exists(p)) { try { File.Delete(p); W(T.S("Removed: ", "Entfernt: ") + extra); } catch { } }
+        }
+        string cache = Path.Combine(dir, "SimsWrap_Cache");
+        if (Directory.Exists(cache)) { try { Directory.Delete(cache, true); W(T.S("Removed: SimsWrap_Cache", "Entfernt: SimsWrap_Cache")); } catch { } }
+        string bak = Path.Combine(dir, Payload.ForeignDdrawBackup);
+        if (File.Exists(bak) && !File.Exists(ddraw)) { File.Move(bak, ddraw); W(T.S("Restored the previous ddraw.dll", "Vorherige ddraw.dll wiederhergestellt")); }
+        string lnk = ShortcutPath();
+        if (File.Exists(lnk)) { try { File.Delete(lnk); W(T.S("Removed desktop shortcut", "Desktop-Verknüpfung entfernt")); } catch { } }
+    }
+
+    static string ShortcutPath()
+    {
+        return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), T.S("The Sims (SimsWrap).lnk", "Die Sims (SimsWrap).lnk"));
+    }
+
+    static void CreateShortcut(string dir)
+    {
+        Type t = Type.GetTypeFromProgID("WScript.Shell");
+        object shell = Activator.CreateInstance(t);
+        object lnk = t.InvokeMember("CreateShortcut", BindingFlags.InvokeMethod, null, shell, new object[] { ShortcutPath() });
+        Type lt = lnk.GetType();
+        string target = Path.Combine(dir, Payload.StarterFile);
+        lt.InvokeMember("TargetPath", BindingFlags.SetProperty, null, lnk, new object[] { target });
+        lt.InvokeMember("WorkingDirectory", BindingFlags.SetProperty, null, lnk, new object[] { dir });
+        string exe = Path.Combine(dir, "Sims.exe");
+        lt.InvokeMember("IconLocation", BindingFlags.SetProperty, null, lnk, new object[] { (File.Exists(exe) ? exe : target) + ",0" });
+        lt.InvokeMember("Save", BindingFlags.InvokeMethod, null, lnk, null);
+    }
+
+    // Possible game folders: registry entries of the original installer plus common paths
+    public static List<string> FindGameFolders()
+    {
+        var res = new List<string>();
+        foreach (var view in new[] { RegistryView.Registry32, RegistryView.Registry64 })
+        {
+            try
+            {
+                using (var hk = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, view))
+                using (var k = hk.OpenSubKey(@"SOFTWARE\Maxis\The Sims"))
+                {
+                    if (k == null) continue;
+                    foreach (var name in new[] { "SIMS_DATA", "InstallPath", "Install Dir", "Path" })
+                    {
+                        var v = k.GetValue(name) as string;
+                        if (!string.IsNullOrEmpty(v)) res.Add(v.TrimEnd('\\'));
+                    }
+                }
+            }
+            catch { }
+        }
+        foreach (var pf in new[] { Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles) })
+        {
+            if (string.IsNullOrEmpty(pf)) continue;
+            foreach (var sub in new[] { @"Maxis\The Sims", @"Maxis\Die Sims", @"EA Games\The Sims", @"The Sims", @"Die Sims" })
+                res.Add(Path.Combine(pf, sub));
+        }
+        return res.Where(p => { try { return File.Exists(Path.Combine(p, "Sims.exe")); } catch { return false; } })
+                  .Select(p => RealCase(Path.GetFullPath(p))).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
+    // Registry entries are often lower case; show the folder as it is spelled on disk
+    static string RealCase(string p)
+    {
+        try
+        {
+            var di = new DirectoryInfo(p);
+            if (di.Parent == null) return di.FullName.ToUpperInvariant();
+            string parent = RealCase(di.Parent.FullName);
+            var m = new DirectoryInfo(parent).GetDirectories(di.Name);
+            return m.Length > 0 ? Path.Combine(parent, m[0].Name) : p;
+        }
+        catch { return p; }
+    }
+
+    public static bool IsAccessDenied(Exception e)
+    {
+        return e is UnauthorizedAccessException || (e is IOException && (e.HResult & 0xFFFF) == 5);
+    }
+}
+
+class SetupForm : Form
+{
+    readonly ComboBox cbDir;
+    readonly CheckBox chkShortcut, chkStart;
+    readonly Button btnInstall, btnUninstall, btnClose, btnBrowse;
+    readonly TextBox txtLog;
+    readonly Label lblState;
+
+    public SetupForm(string dir, string autoAction, bool noShortcut)
+    {
+        Text = T.S("SimsWrap Setup – The Sims (2000) on Windows 10", "SimsWrap Setup – Die Sims (2000) unter Windows 10");
+        FormBorderStyle = FormBorderStyle.FixedDialog;
+        MaximizeBox = false;
+        StartPosition = FormStartPosition.CenterScreen;
+        AutoScaleMode = AutoScaleMode.Dpi;
+        Font = new Font("Segoe UI", 9.5f);
+        AutoSize = true;
+        AutoSizeMode = AutoSizeMode.GrowAndShrink;
+        Padding = new Padding(12);
+        try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
+
+        var root = new TableLayoutPanel { ColumnCount = 1, AutoSize = true, Dock = DockStyle.Fill };
+        Controls.Add(root);
+        root.Controls.Add(new Label { Text = "SimsWrap Setup", Font = new Font("Segoe UI", 18f, FontStyle.Bold), AutoSize = true, ForeColor = Color.FromArgb(40, 90, 160) });
+        root.Controls.Add(new Label
+        {
+            Text = T.S("Installs the DirectDraw wrapper, the settings launcher and the documentation into your game folder.\nNo game file is changed. Your own copy of the game is required.",
+                       "Installiert den DirectDraw-Wrapper, das Einstellungsprogramm und die Anleitung in deinen Spielordner.\nEs wird keine Spieldatei verändert. Du brauchst eine eigene Kopie des Spiels."),
+            AutoSize = true, ForeColor = Color.DimGray, Margin = new Padding(3, 0, 3, 10)
+        });
+
+        root.Controls.Add(new Label { Text = T.S("Game folder (contains Sims.exe):", "Spielordner (enthält Sims.exe):"), AutoSize = true, Margin = new Padding(3, 4, 3, 2) });
+        var dirRow = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0) };
+        cbDir = new ComboBox { Width = 460, DropDownStyle = ComboBoxStyle.DropDown, Name = "cbDir" };
+        foreach (var f in Installer.FindGameFolders()) cbDir.Items.Add(f);
+        btnBrowse = new Button { Text = T.S("Browse…", "Durchsuchen…"), AutoSize = true, Name = "btnBrowse" };
+        btnBrowse.Click += (o, e) => Browse();
+        dirRow.Controls.Add(cbDir);
+        dirRow.Controls.Add(btnBrowse);
+        root.Controls.Add(dirRow);
+        lblState = new Label { AutoSize = true, Margin = new Padding(3, 4, 3, 6) };
+        root.Controls.Add(lblState);
+
+        chkShortcut = new CheckBox { Text = T.S("Create a desktop shortcut to the launcher", "Verknüpfung zum Starter auf dem Desktop anlegen"), AutoSize = true, Checked = !noShortcut };
+        chkStart = new CheckBox { Text = T.S("Open the launcher after installing", "Starter nach der Installation öffnen"), AutoSize = true, Checked = false };
+        root.Controls.Add(chkShortcut);
+        root.Controls.Add(chkStart);
+
+        txtLog = new TextBox { Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, Width = 560, Height = 140, Margin = new Padding(3, 8, 3, 3), Name = "txtLog" };
+        root.Controls.Add(txtLog);
+
+        var buttons = new FlowLayoutPanel { FlowDirection = FlowDirection.RightToLeft, AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(0, 8, 0, 0) };
+        btnInstall = new Button { Text = T.S("Install", "Installieren"), Width = 130, Height = 34, Font = new Font(Font, FontStyle.Bold), Name = "btnInstall" };
+        btnUninstall = new Button { Text = T.S("Uninstall", "Deinstallieren"), Width = 130, Height = 34, Name = "btnUninstall" };
+        btnClose = new Button { Text = T.S("Close", "Schließen"), Width = 110, Height = 34 };
+        btnInstall.Click += (o, e) => Run(false);
+        btnUninstall.Click += (o, e) => Run(true);
+        btnClose.Click += (o, e) => Close();
+        buttons.Controls.AddRange(new Control[] { btnInstall, btnUninstall, btnClose });
+        root.Controls.Add(buttons);
+        AcceptButton = btnInstall;
+        CancelButton = btnClose;
+
+        root.Controls.Add(new Label
+        {
+            Text = T.S("the-sims-windows-10-widescreen-fix · free software under the GNU AGPL v3 or later · comes with ABSOLUTELY NO WARRANTY.\nUnofficial fan project, not affiliated with Electronic Arts or Maxis.",
+                       "the-sims-windows-10-widescreen-fix · freie Software unter der GNU AGPL v3 oder neuer · OHNE JEDE GEWÄHRLEISTUNG.\nInoffizielles Fan-Projekt, nicht mit Electronic Arts oder Maxis verbunden."),
+            AutoSize = true, ForeColor = Color.Gray, Font = new Font("Segoe UI", 8f), Margin = new Padding(3, 8, 3, 0)
+        });
+
+        cbDir.TextChanged += (o, e) => UpdateState();
+        if (!string.IsNullOrEmpty(dir)) cbDir.Text = dir;
+        else if (cbDir.Items.Count > 0) cbDir.SelectedIndex = 0;
+        UpdateState();
+        if (!Payload.Complete())
+        {
+            btnInstall.Enabled = false;
+            txtLog.Text = T.S("This setup is incomplete (embedded files are missing). Please download it again.", "Dieses Setup ist unvollständig (eingebettete Dateien fehlen). Bitte neu herunterladen.");
+        }
+        if (autoAction != null) Shown += (o, e) => Run(autoAction == "uninstall");
+    }
+
+    string Dir() { return (cbDir.Text ?? "").Trim().Trim('"'); }
+
+    void Browse()
+    {
+        using (var d = new FolderBrowserDialog { Description = T.S("Select the folder that contains Sims.exe", "Ordner auswählen, der die Sims.exe enthält"), ShowNewFolderButton = false })
+        {
+            if (Directory.Exists(Dir())) d.SelectedPath = Dir();
+            if (d.ShowDialog(this) == DialogResult.OK) cbDir.Text = d.SelectedPath;
+        }
+    }
+
+    void UpdateState()
+    {
+        string d = Dir();
+        bool exists = d.Length > 0 && Directory.Exists(d);
+        bool sims = exists && File.Exists(Path.Combine(d, "Sims.exe"));
+        bool inst = exists && Installer.IsInstalled(d);
+        if (d.Length == 0) { lblState.Text = T.S("Please choose the game folder.", "Bitte den Spielordner auswählen."); lblState.ForeColor = Color.DimGray; }
+        else if (!exists) { lblState.Text = T.S("This folder does not exist.", "Diesen Ordner gibt es nicht."); lblState.ForeColor = Color.Firebrick; }
+        else if (!sims) { lblState.Text = T.S("No Sims.exe in this folder – is it the right one?", "In diesem Ordner ist keine Sims.exe – ist es der richtige?"); lblState.ForeColor = Color.DarkOrange; }
+        else if (inst) { lblState.Text = T.S("✔ Game found. SimsWrap is already installed – \"Install\" updates it.", "✔ Spiel gefunden. SimsWrap ist bereits installiert – „Installieren“ aktualisiert es."); lblState.ForeColor = Color.ForestGreen; }
+        else { lblState.Text = T.S("✔ Game found.", "✔ Spiel gefunden."); lblState.ForeColor = Color.ForestGreen; }
+        btnUninstall.Enabled = inst;
+    }
+
+    void Run(bool uninstall)
+    {
+        string d = Dir();
+        if (d.Length == 0 || !Directory.Exists(d)) { MessageBox.Show(this, T.S("Please choose an existing game folder.", "Bitte einen vorhandenen Spielordner auswählen."), Text); return; }
+        if (!uninstall && !File.Exists(Path.Combine(d, "Sims.exe")) &&
+            MessageBox.Show(this, T.S("There is no Sims.exe in this folder. Install anyway?", "In diesem Ordner ist keine Sims.exe. Trotzdem installieren?"), Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+            return;
+        if (Process.GetProcessesByName("Sims").Length > 0)
+        {
+            MessageBox.Show(this, T.S("The game is running. Please quit it first.", "Das Spiel läuft gerade. Bitte zuerst beenden."), Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
+        var inst = new Installer();
+        try
+        {
+            if (uninstall) inst.Uninstall(d); else inst.Install(d, chkShortcut.Checked);
+            inst.Log.Add("");
+            inst.Log.Add(uninstall ? T.S("Uninstall complete.", "Deinstallation abgeschlossen.") : T.S("Installation complete. Start the game with \"Die Sims Starter.exe\".", "Installation abgeschlossen. Das Spiel über „Die Sims Starter.exe“ starten."));
+            txtLog.Text = string.Join(Environment.NewLine, inst.Log);
+            UpdateState();
+            if (!uninstall && chkStart.Checked) Process.Start(new ProcessStartInfo(Path.Combine(d, Payload.StarterFile)) { WorkingDirectory = d });
+        }
+        catch (Exception e)
+        {
+            txtLog.Text = string.Join(Environment.NewLine, inst.Log) + Environment.NewLine + T.S("ERROR: ", "FEHLER: ") + e.Message;
+            if (Installer.IsAccessDenied(e) && !IsElevated())
+            {
+                if (MessageBox.Show(this, T.S("Writing to this folder needs administrator rights. Restart setup as administrator?", "Für diesen Ordner sind Administratorrechte nötig. Setup als Administrator neu starten?"),
+                    Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
+                {
+                    try
+                    {
+                        string args = "/dir \"" + d + "\" " + (uninstall ? "/uninstall" : "/install") + (chkShortcut.Checked ? "" : " /noshortcut");
+                        Process.Start(new ProcessStartInfo(Application.ExecutablePath, args) { Verb = "runas", UseShellExecute = true });
+                        Close();
+                    }
+                    catch (Win32Exception) { }
+                }
+            }
+        }
+    }
+
+    static bool IsElevated()
+    {
+        try { return new System.Security.Principal.WindowsPrincipal(System.Security.Principal.WindowsIdentity.GetCurrent()).IsInRole(System.Security.Principal.WindowsBuiltInRole.Administrator); }
+        catch { return false; }
+    }
+}
+
+static class Program
+{
+    [STAThread]
+    static int Main(string[] args)
+    {
+        string dir = null, action = null; bool quiet = false, noShortcut = false;
+        for (int i = 0; i < args.Length; i++)
+        {
+            string a = args[i].ToLowerInvariant();
+            if ((a == "/dir" || a == "-dir") && i + 1 < args.Length) dir = args[++i];
+            else if (a == "/install" || a == "-install") action = "install";
+            else if (a == "/uninstall" || a == "-uninstall") action = "uninstall";
+            else if (a == "/quiet" || a == "-quiet") quiet = true;
+            else if (a == "/noshortcut" || a == "-noshortcut") noShortcut = true;
+        }
+        if (quiet)
+        {
+            // Without window, e.g. for scripts: exit code 0 = ok
+            if (dir == null || action == null) { Console.Error.WriteLine("usage: /dir <folder> /install|/uninstall [/quiet] [/noshortcut]"); return 2; }
+            var inst = new Installer();
+            try
+            {
+                if (action == "uninstall") inst.Uninstall(dir); else inst.Install(dir, !noShortcut);
+                File.WriteAllLines(Path.Combine(Path.GetTempPath(), "SimsWrapSetup.log"), inst.Log.ToArray());
+                return 0;
+            }
+            catch (Exception e)
+            {
+                inst.Log.Add("ERROR: " + e.Message);
+                File.WriteAllLines(Path.Combine(Path.GetTempPath(), "SimsWrapSetup.log"), inst.Log.ToArray());
+                return 1;
+            }
+        }
+        try { NativeDpi.SetProcessDPIAware(); } catch { }
+        Application.EnableVisualStyles();
+        Application.SetCompatibleTextRenderingDefault(false);
+        Application.Run(new SetupForm(dir, action, noShortcut));
+        return 0;
+    }
+}
+
+static class NativeDpi
+{
+    [System.Runtime.InteropServices.DllImport("user32")] public static extern bool SetProcessDPIAware();
+}

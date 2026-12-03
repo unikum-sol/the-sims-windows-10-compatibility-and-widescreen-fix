@@ -26,3 +26,7 @@ Downloads/
 *.tga
 *.jpg
 *.png
+
+# Own screenshots for the README
+!docs/screenshots/*.png
+!docs/screenshots/*.jpg

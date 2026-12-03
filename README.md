@@ -11,6 +11,40 @@ It consists of a DirectDraw wrapper, a settings launcher and a setup program. Th
 > "The Sims" ("Die Sims") is a trademark of Electronic Arts Inc.
 > This repository contains **no game files**. You need your own, legally obtained copy of the game.
 
+## Screenshots
+
+All pictures were taken with this fix on Windows 10. The launcher and the setup are shown in German (the setup follows the system language).
+
+**Same house, same zoom level – original 4:3 compared with widescreen:**
+
+| 4:3 – 1024×768 (original) | 16:9 – 1920×1080 |
+|---|---|
+| <img src="docs/screenshots/game-4x3-1024x768.jpg" alt="The Sims at 1024x768 (4:3)" width="400"> | <img src="docs/screenshots/game-16x9-1920x1080.jpg" alt="The Sims at 1920x1080 (16:9)" width="400"> |
+
+**21:9 – 2048×864** (the widest picture the game can draw; it is scaled up to the monitor):
+
+<img src="docs/screenshots/game-21x9-2048x864.jpg" alt="The Sims at 2048x864 (21:9)" width="820">
+
+| Buy mode with the widened catalog bar (16:9) | One zoom level further out (16:9) |
+|---|---|
+| <img src="docs/screenshots/game-16x9-buy-mode.jpg" alt="Buy mode at 1920x1080" width="400"> | <img src="docs/screenshots/game-16x9-zoomed-out.jpg" alt="Zoomed out at 1920x1080" width="400"> |
+
+**Launcher and setup:**
+
+| Launcher | Choosing the game resolution |
+|---|---|
+| <img src="docs/screenshots/launcher.png" alt="Launcher" width="400"> | <img src="docs/screenshots/launcher-resolutions.png" alt="Launcher with the list of game resolutions" width="400"> |
+
+| Setup | Setup after installing |
+|---|---|
+| <img src="docs/screenshots/setup.png" alt="Setup" width="400"> | <img src="docs/screenshots/setup-installed.png" alt="Setup after installing" width="400"> |
+
+"Save" in the launcher offers a desktop shortcut for the chosen resolution:
+
+<img src="docs/screenshots/launcher-shortcut.png" alt="Question about the desktop shortcut" width="430">
+
+<sub>Game screenshots: The Sims © Electronic Arts Inc. They are shown only to illustrate what this fix does.</sub>
+
 ## What it does
 
 - **ddraw.dll + SimsWrap.dll** replace DirectDraw for the game:
@@ -105,6 +139,40 @@ Es besteht aus einem DirectDraw-Wrapper, einem Einstellungsprogramm und einem Se
 > **Hinweis:** Dies ist ein inoffizielles Fan-Projekt. Es ist nicht mit Electronic Arts oder Maxis verbunden.
 > „Die Sims“ („The Sims“) ist eine Marke von Electronic Arts Inc.
 > Dieses Repository enthält **keine Spieldateien**. Du brauchst eine eigene, rechtmäßig erworbene Kopie des Spiels.
+
+## Bilder
+
+Alle Bilder entstanden mit diesem Fix unter Windows 10.
+
+**Gleiches Haus, gleiche Zoomstufe – Original 4:3 im Vergleich zu Breitbild:**
+
+| 4:3 – 1024×768 (Original) | 16:9 – 1920×1080 |
+|---|---|
+| <img src="docs/screenshots/game-4x3-1024x768.jpg" alt="Die Sims mit 1024x768 (4:3)" width="400"> | <img src="docs/screenshots/game-16x9-1920x1080.jpg" alt="Die Sims mit 1920x1080 (16:9)" width="400"> |
+
+**21:9 – 2048×864** (das breiteste Bild, das das Spiel zeichnen kann; es wird auf den Monitor hochskaliert):
+
+<img src="docs/screenshots/game-21x9-2048x864.jpg" alt="Die Sims mit 2048x864 (21:9)" width="820">
+
+| Kaufmodus mit verbreiterter Katalogleiste (16:9) | Eine Zoomstufe weiter weg (16:9) |
+|---|---|
+| <img src="docs/screenshots/game-16x9-buy-mode.jpg" alt="Kaufmodus mit 1920x1080" width="400"> | <img src="docs/screenshots/game-16x9-zoomed-out.jpg" alt="Weiter herausgezoomt mit 1920x1080" width="400"> |
+
+**Starter und Setup:**
+
+| Starter | Spielauflösung auswählen |
+|---|---|
+| <img src="docs/screenshots/launcher.png" alt="Starter" width="400"> | <img src="docs/screenshots/launcher-resolutions.png" alt="Starter mit der Liste der Spielauflösungen" width="400"> |
+
+| Setup | Setup nach der Installation |
+|---|---|
+| <img src="docs/screenshots/setup.png" alt="Setup" width="400"> | <img src="docs/screenshots/setup-installed.png" alt="Setup nach der Installation" width="400"> |
+
+„Speichern“ im Starter bietet eine Desktop-Verknüpfung für die gewählte Auflösung an:
+
+<img src="docs/screenshots/launcher-shortcut.png" alt="Frage nach der Desktop-Verknüpfung" width="430">
+
+<sub>Spielbilder: Die Sims © Electronic Arts Inc. Sie zeigen nur, was dieser Fix bewirkt.</sub>
 
 ## Was es macht
 

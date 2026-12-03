@@ -16,7 +16,8 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
 
-[assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
+[assembly: System.Reflection.AssemblyVersion("1.0.0.0")] // bleibt 1.0.0.0, ddraw.il bindet an diese Version
+[assembly: System.Reflection.AssemblyFileVersion("1.0.1.0")]
 
 namespace SimsWrap
 {
@@ -251,7 +252,7 @@ namespace SimsWrap
                 wrapDir = dir;
                 Cfg.Load(Path.Combine(dir, "SimsWrap.ini"));
                 L.Open(Path.Combine(dir, "SimsWrap.log"));
-                L.W("SimsWrap 1.1 geladen. Befehlszeile: " + Environment.CommandLine);
+                L.W("SimsWrap 1.0.1 geladen. Befehlszeile: " + Environment.CommandLine);
                 L.W(string.Format("Config: Enabled={0} Vollbild={1} Monitor='{2}' Ausgabe={3}x{4}@{5} Fenster={6}x{7} Skalierung={8} Weich={9} MaxFps={10}",
                     Cfg.Enabled, Cfg.Fullscreen, Cfg.Monitor, Cfg.OutputW, Cfg.OutputH, Cfg.OutputHz, Cfg.WindowW, Cfg.WindowH, Cfg.Scaling, Cfg.Smooth, Cfg.MaxFps));
                 string gres = Environment.GetEnvironmentVariable("SIMSWRAP_GAMERES"), snote = Environment.GetEnvironmentVariable("SIMSWRAP_STARTERNOTE");

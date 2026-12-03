@@ -24,7 +24,8 @@ using Microsoft.Win32;
 [assembly: AssemblyTitle("SimsWrap Setup")]
 [assembly: AssemblyProduct("the-sims-windows-10-compatibility-and-widescreen-fix")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 the-sims-windows-10-compatibility-and-widescreen-fix contributors, AGPL-3.0-or-later")]
-[assembly: AssemblyVersion("1.0.0.0")]
+[assembly: AssemblyVersion("1.0.1.0")]
+[assembly: AssemblyFileVersion("1.0.1.0")]
 
 static class T
 {

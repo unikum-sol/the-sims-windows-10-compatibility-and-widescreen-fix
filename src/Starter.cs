@@ -16,8 +16,8 @@ using System.Text;
 using System.Windows.Forms;
 
 [assembly: System.Reflection.AssemblyTitle("Die Sims Starter")]
-[assembly: System.Reflection.AssemblyVersion("1.0.1.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.0.1.0")]
+[assembly: System.Reflection.AssemblyVersion("1.0.2.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.0.2.0")]
 
 static class Native
 {
@@ -215,7 +215,7 @@ partial class StarterForm : Form
 
         cbGameRes = Combo();
         foreach (var g in GameResolutions)
-            cbGameRes.Items.Add(new Item(string.Format("{0}  –  {1} × {2}{3}", g[2] == 0 ? "4:3" : g[2] == 1 ? "16:9" : "16:10", g[0], g[1],
+            cbGameRes.Items.Add(new Item(string.Format("{0}  –  {1} × {2}{3}", RatioNames[g[2]], g[0], g[1],
                 g[0] == 1024 && g[1] == 768 ? "  (Original, empfohlen)" : g[0] == 800 ? "  (Original)" : "  (Breitbild)"), g[0] + "x" + g[1]));
         Row(t, "Spielauflösung (intern):", cbGameRes);
 
@@ -282,11 +282,15 @@ partial class StarterForm : Form
         else lblStatus.Text = "Bereit.";
     }
 
-    // Breite, Hoehe, Seitenverhaeltnis (0 = 4:3, 1 = 16:9, 2 = 16:10)
+    // Breite, Hoehe, Seitenverhaeltnis (Index in RatioNames)
+    static readonly string[] RatioNames = { "4:3", "16:9", "16:10", "21:9" };
     static readonly int[][] GameResolutions = {
         new[] { 1024, 768, 0 }, new[] { 800, 600, 0 },
         new[] { 1280, 720, 1 }, new[] { 1366, 768, 1 }, new[] { 1600, 900, 1 }, new[] { 1920, 1080, 1 },
-        new[] { 1280, 800, 2 }, new[] { 1440, 900, 2 }, new[] { 1680, 1050, 2 }, new[] { 1920, 1200, 2 } };
+        new[] { 1280, 800, 2 }, new[] { 1440, 900, 2 }, new[] { 1680, 1050, 2 }, new[] { 1920, 1200, 2 },
+        new[] { 1720, 720, 3 }, new[] { 1920, 800, 3 }, new[] { 2048, 864, 3 } };
+    // Breiter kann Die Sims intern nicht zeichnen (Grenze in der Sims.exe, Direct3D); der Wrapper skaliert auf den Monitor hoch.
+    const int MaxGameW = 2048;
 
     int[] SelectedGameRes()
     {
@@ -388,14 +392,14 @@ partial class StarterForm : Form
             new[] { 800, 600 }, new[] { 1024, 768 }, new[] { 1152, 864 }, new[] { 1280, 960 }, new[] { 1400, 1050 }, new[] { 1440, 1080 }, new[] { 1600, 1200 }, new[] { 1920, 1440 }, new[] { 2048, 1536 }, new[] { 2560, 1920 }, new[] { 2880, 2160 },
             new[] { 1280, 720 }, new[] { 1366, 768 }, new[] { 1600, 900 }, new[] { 1920, 1080 }, new[] { 2560, 1440 }, new[] { 3840, 2160 },
             new[] { 1280, 800 }, new[] { 1440, 900 }, new[] { 1680, 1050 }, new[] { 1920, 1200 }, new[] { 2560, 1600 },
-            new[] { 2560, 1080 }, new[] { 3440, 1440 } };
+            new[] { 1280, 540 }, new[] { 1720, 720 }, new[] { 1920, 800 }, new[] { 2560, 1080 }, new[] { 3440, 1440 }, new[] { 3840, 1600 }, new[] { 5120, 2160 } };
         var sel = cbScaling.SelectedItem as Item;
         bool stretch = sel != null && (string)sel.Value == "stretch";
         int idx = 0;
         foreach (var z in sizes.OrderBy(z => z[0] * z[1]).ThenBy(z => z[0]))
         {
             if (z[0] > maxW || z[1] > maxH) continue;
-            if (!stretch && Math.Abs((double)z[0] / z[1] - ratio) > 0.01) continue;
+            if (!stretch && Math.Abs((double)z[0] / z[1] - ratio) > 0.01 && !(rname.Length > 0 && Ratio(z[0], z[1]) == rname)) continue;
             cbWindow.Items.Add(new Item(string.Format("{0} × {1}  ({2})", z[0], z[1], Ratio(z[0], z[1])), new Mode { W = z[0], H = z[1] }));
             if (z[0] == pw && z[1] == ph) idx = cbWindow.Items.Count - 1;
         }
@@ -593,6 +597,15 @@ partial class StarterForm
     {
         string note = null;
         PatchSite site = null;
+        Environment.SetEnvironmentVariable("SIMSWRAP_STARTERNOTE", null);
+        if (gw > MaxGameW)
+        {
+            // Sims.exe legt ihre Zeichenflaechen hoechstens 2048 Pixel breit an (Direct3D-Grenze des Spiels).
+            // Breiter geht nicht; das Seitenverhaeltnis bleibt erhalten, der Wrapper skaliert hoch.
+            int nh = (int)Math.Round(gh * (double)MaxGameW / gw / 2) * 2;
+            Environment.SetEnvironmentVariable("SIMSWRAP_STARTERNOTE", string.Format("Spielaufloesung {0}x{1} auf {2}x{3} begrenzt (Die Sims zeichnet hoechstens {2} Pixel breit).", gw, gh, MaxGameW, nh));
+            gw = MaxGameW; gh = nh;
+        }
         if (gw > 0)
         {
             try { site = FindResolutionSite(exePath); } catch (Exception e) { note = "Analyse der Sims.exe fehlgeschlagen: " + e.Message; }

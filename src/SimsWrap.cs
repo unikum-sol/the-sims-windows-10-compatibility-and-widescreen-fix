@@ -17,7 +17,7 @@ using System.Text;
 using System.Threading;
 
 [assembly: System.Reflection.AssemblyVersion("1.0.0.0")] // bleibt 1.0.0.0, ddraw.il bindet an diese Version
-[assembly: System.Reflection.AssemblyFileVersion("1.0.1.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.0.2.0")]
 
 namespace SimsWrap
 {
@@ -252,7 +252,7 @@ namespace SimsWrap
                 wrapDir = dir;
                 Cfg.Load(Path.Combine(dir, "SimsWrap.ini"));
                 L.Open(Path.Combine(dir, "SimsWrap.log"));
-                L.W("SimsWrap 1.0.1 geladen. Befehlszeile: " + Environment.CommandLine);
+                L.W("SimsWrap 1.0.2 geladen. Befehlszeile: " + Environment.CommandLine);
                 L.W(string.Format("Config: Enabled={0} Vollbild={1} Monitor='{2}' Ausgabe={3}x{4}@{5} Fenster={6}x{7} Skalierung={8} Weich={9} MaxFps={10}",
                     Cfg.Enabled, Cfg.Fullscreen, Cfg.Monitor, Cfg.OutputW, Cfg.OutputH, Cfg.OutputHz, Cfg.WindowW, Cfg.WindowH, Cfg.Scaling, Cfg.Smooth, Cfg.MaxFps));
                 string gres = Environment.GetEnvironmentVariable("SIMSWRAP_GAMERES"), snote = Environment.GetEnvironmentVariable("SIMSWRAP_STARTERNOTE");
@@ -698,6 +698,17 @@ namespace SimsWrap
         }
 
         static readonly int[][] FakeModes = { new[] { 640, 480 }, new[] { 800, 600 }, new[] { 1024, 768 } };
+
+        // Breitbild-Aufloesung vom Starter. Das Spiel sucht sie in der Modusliste; fehlt sie dort (weil der Monitor
+        // sie nicht kennt, etwa 21:9 oder 1366x768), stuerzt es beim Laden ab. Deshalb wird sie immer mit gemeldet.
+        static int[] StarterGameRes()
+        {
+            string g = Environment.GetEnvironmentVariable("SIMSWRAP_GAMERES");
+            int x, w, h;
+            if (g != null && (x = g.IndexOf('x')) > 0 && int.TryParse(g.Substring(0, x), out w) && int.TryParse(g.Substring(x + 1), out h)
+                && w >= 640 && h >= 480 && w <= 8192 && h <= 8192) return new[] { w, h };
+            return null;
+        }
         static int DD_EnumDisplayModes(IntPtr self, IntPtr flags, IntPtr filter, IntPtr ctx, IntPtr cb)
         {
             if (!Cfg.Enabled) return Call5(Orig(self, 8), self, flags, filter, ctx, cb);
@@ -724,10 +735,13 @@ namespace SimsWrap
                 GC.KeepAlive(collect);
                 var have = new HashSet<long>();
                 foreach (var b in real) have.Add(((long)BitConverter.ToInt32(b, 12) << 24) ^ ((long)BitConverter.ToInt32(b, 8) << 8) ^ BitConverter.ToInt32(b, OFF_PF + 12));
-                // 2. Klassische 16-Bit-Modi ergaenzen, falls die echte Liste sie nicht hat
+                // 2. Klassische Modi und die Breitbild-Aufloesung ergaenzen, falls die echte Liste sie nicht hat
                 int added = 0;
+                var modes = new List<int[]>(FakeModes);
+                var gr = StarterGameRes();
+                if (gr != null) modes.Add(gr);
                 foreach (int bpp in new[] { 16, 32 })
-                    foreach (var m in FakeModes)
+                    foreach (var m in modes)
                     {
                         if ((fFlags & DDSD_WIDTH) != 0 && fW != m[0]) continue;
                         if ((fFlags & DDSD_HEIGHT) != 0 && fH != m[1]) continue;

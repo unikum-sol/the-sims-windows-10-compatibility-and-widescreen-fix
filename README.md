@@ -1,11 +1,11 @@
 <a id="english"></a>
 
-# The Sims – Windows 10 Compatibility & Widescreen Fix (16:9 / 16:10)
+# The Sims – Windows 10 Compatibility & Widescreen Fix (16:9 / 16:10 / 21:9)
 
 **English** · [Deutsch](#deutsch)
 
 **Makes The Sims (2000) run again on Windows 10.** Out of the box, the game no longer starts on Windows 10 – this project fixes that.
-It consists of a DirectDraw wrapper, a settings launcher and a setup program. The game runs in borderless fullscreen or in a window, scaled to modern monitor resolutions and, if you like, in **16:9 or 16:10**.
+It consists of a DirectDraw wrapper, a settings launcher and a setup program. The game runs in borderless fullscreen or in a window, scaled to modern monitor resolutions and, if you like, in **16:9, 16:10 or 21:9**.
 
 > **Note:** This is an unofficial fan project. It is not affiliated with Electronic Arts or Maxis.
 > "The Sims" ("Die Sims") is a trademark of Electronic Arts Inc.
@@ -22,7 +22,7 @@ It consists of a DirectDraw wrapper, a settings launcher and a setup program. Th
   - display mode, monitor and resolution;
   - scaling, image filter and frame rate limit;
   - the internal game resolution.
-- **Widescreen:** The game only knows 800×600 and 1024×768.
+- **Widescreen:** The game only knows 800×600 and 1024×768. The launcher offers 16:9 (1280×720 to 1920×1080), 16:10 (1280×800 to 1920×1200) and 21:9 (1720×720, 1920×800, 2048×864).
   - The launcher searches Sims.exe for the place where 1024×768 is set.
   - It starts the game suspended and replaces the two values **in memory only**. The exe file is never modified.
   - The wrapper widens the catalog bar in buy, build and live mode at runtime from the original graphic. The result is stored in `SimsWrap_Cache`.
@@ -72,6 +72,8 @@ The results are placed in `bin\`. `SimsWrap-Setup.exe` already contains all othe
 - **Copy protection:** Windows 10 has blocked the driver of the CD copy protection SafeDisc since 2015. Versions with SafeDisc therefore cannot start on Windows 10 at all. You need a `Sims.exe` without SafeDisc (see installation step 1). This project does not solve that and provides no such file.
 - Expansion packs and other language versions are untested. Reports are welcome, preferably as an issue.
 - The neighbourhood and family screens are fixed 800×600 graphics and have borders in widescreen.
+- The game cannot draw wider than 2048 pixels internally (a Direct3D limit built into Sims.exe). On 21:9 monitors such as 2560×1080 or 3440×1440, choose 2048×864; the wrapper scales it up to the monitor. If `SimsWrap.ini` asks for a wider resolution, the launcher reduces it to 2048 pixels wide with the same aspect ratio.
+- At the farthest zoom level the game only draws the area around the lot (about 1700 pixels wide). At wider resolutions there are black bars on the left and right there; one zoom level closer, the picture is full.
 
 ## Troubleshooting
 
@@ -91,12 +93,12 @@ It comes with ABSOLUTELY NO WARRANTY. The licence applies only to the code in th
 
 <a id="deutsch"></a>
 
-# Die Sims – Windows-10-Kompatibilitäts- & Breitbild-Fix (16:9 / 16:10)
+# Die Sims – Windows-10-Kompatibilitäts- & Breitbild-Fix (16:9 / 16:10 / 21:9)
 
 [English](#english) · **Deutsch**
 
 **Macht Die Sims (2000) unter Windows 10 wieder lauffähig.** Von Haus aus startet das Spiel unter Windows 10 nicht mehr – dieses Projekt behebt das.
-Es besteht aus einem DirectDraw-Wrapper, einem Einstellungsprogramm und einem Setup. Das Spiel läuft im randlosen Vollbild oder im Fenster, auf moderne Monitorauflösungen skaliert und auf Wunsch in **16:9 oder 16:10**.
+Es besteht aus einem DirectDraw-Wrapper, einem Einstellungsprogramm und einem Setup. Das Spiel läuft im randlosen Vollbild oder im Fenster, auf moderne Monitorauflösungen skaliert und auf Wunsch in **16:9, 16:10 oder 21:9**.
 
 > **Hinweis:** Dies ist ein inoffizielles Fan-Projekt. Es ist nicht mit Electronic Arts oder Maxis verbunden.
 > „Die Sims“ („The Sims“) ist eine Marke von Electronic Arts Inc.
@@ -113,7 +115,7 @@ Es besteht aus einem DirectDraw-Wrapper, einem Einstellungsprogramm und einem Se
   - Anzeigemodus, Monitor und Auflösung;
   - Skalierung, Bildfilter und Bildratenbegrenzung;
   - die interne Spielauflösung.
-- **Breitbild:** Das Spiel kennt nur 800×600 und 1024×768.
+- **Breitbild:** Das Spiel kennt nur 800×600 und 1024×768. Der Starter bietet 16:9 (1280×720 bis 1920×1080), 16:10 (1280×800 bis 1920×1200) und 21:9 (1720×720, 1920×800, 2048×864) an.
   - Der Starter sucht in der Sims.exe die Stelle, an der 1024×768 festgelegt wird.
   - Er startet das Spiel angehalten und ersetzt die beiden Werte **nur im Arbeitsspeicher**. Die exe-Datei wird nie verändert.
   - Die Katalogleiste im Kauf-, Bau- und Lebensmodus verbreitert der Wrapper zur Laufzeit aus der Originalgrafik. Das Ergebnis liegt in `SimsWrap_Cache`.
@@ -163,6 +165,8 @@ Die Ergebnisse landen in `bin\`. `SimsWrap-Setup.exe` enthält bereits alle ande
 - **Kopierschutz:** Den Treiber des CD-Kopierschutzes SafeDisc blockiert Windows 10 seit 2015. Versionen mit SafeDisc starten deshalb unter Windows 10 grundsätzlich nicht. Du brauchst eine `Sims.exe` ohne SafeDisc (siehe Installation, Schritt 1). Dieses Projekt löst das nicht und stellt keine solche Datei bereit.
 - Erweiterungspacks und andere Sprachversionen sind ungetestet. Erfahrungsberichte sind willkommen, gern als Issue.
 - Die Nachbarschafts- und Familienbildschirme sind feste 800×600-Grafiken und haben im Breitbild Ränder.
+- Breiter als 2048 Pixel kann das Spiel intern nicht zeichnen (eine Direct3D-Grenze in der Sims.exe). Auf 21:9-Monitoren wie 2560×1080 oder 3440×1440 2048×864 wählen; der Wrapper skaliert das auf den Monitor hoch. Verlangt die `SimsWrap.ini` eine breitere Auflösung, verkleinert der Starter sie auf 2048 Pixel Breite mit gleichem Seitenverhältnis.
+- In der weitesten Zoomstufe zeichnet das Spiel nur die Umgebung des Grundstücks (etwa 1700 Pixel breit). Bei breiteren Auflösungen bleiben dort links und rechts schwarze Streifen; eine Zoomstufe näher ist das Bild voll.
 
 ## Fehlersuche
 

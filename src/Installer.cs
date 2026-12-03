@@ -240,11 +240,11 @@ class SetupForm : SimsForm
         AutoSize = true;
         AutoSizeMode = AutoSizeMode.GrowAndShrink;
         Padding = new Padding(12);
-        try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
+        try { Icon = SimsTheme.AppIcon; } catch { }
 
         var root = new TableLayoutPanel { ColumnCount = 1, AutoSize = true, Dock = DockStyle.Fill };
         Controls.Add(root);
-        root.Controls.Add(new SimsHeader("SimsWrap Setup", T.S("The Sims (2000) on Windows 10 – compatibility & widescreen fix", "Die Sims (2000) unter Windows 10 – Kompatibilitäts- & Breitbild-Fix")) { Width = 640 });
+        root.Controls.Add(new SimsHeader("SimsWrap Setup", T.S("Setup for The Sims (2000) on Windows 10 – compatibility & widescreen fix", "Setup für Die Sims (2000) unter Windows 10 – Kompatibilitäts- & Breitbild-Fix")) { Width = 640 });
         root.Controls.Add(new Label
         {
             Text = T.S("Installs the DirectDraw wrapper, the settings launcher and the documentation into your game folder.\nNo game file is changed. Your own copy of the game is required.",

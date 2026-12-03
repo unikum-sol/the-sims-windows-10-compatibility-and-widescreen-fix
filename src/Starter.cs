@@ -15,7 +15,9 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Windows.Forms;
 
-[assembly: System.Reflection.AssemblyTitle("Die Sims Starter")]
+[assembly: System.Reflection.AssemblyTitle("SimsWrap Starter für Die Sims")]
+[assembly: System.Reflection.AssemblyProduct("the-sims-windows-10-compatibility-and-widescreen-fix")]
+[assembly: System.Reflection.AssemblyCopyright("Copyright (C) 2026 the-sims-windows-10-compatibility-and-widescreen-fix contributors, AGPL-3.0-or-later")]
 [assembly: System.Reflection.AssemblyVersion("1.0.2.0")]
 [assembly: System.Reflection.AssemblyFileVersion("1.0.2.0")]
 
@@ -173,7 +175,7 @@ partial class StarterForm : SimsForm
         if (profile != null) profilePath = Path.IsPathRooted(profile) ? profile : Path.Combine(dir, profile);
         s = Settings.Load(profilePath ?? iniPath);
 
-        Text = "Die Sims – Einstellungen";
+        Text = "SimsWrap – Einstellungen für Die Sims";
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
         StartPosition = FormStartPosition.CenterScreen;
@@ -181,12 +183,12 @@ partial class StarterForm : SimsForm
         AutoSize = true;
         AutoSizeMode = AutoSizeMode.GrowAndShrink;
         Padding = new Padding(12);
-        try { Icon = Icon.ExtractAssociatedIcon(File.Exists(exePath) ? exePath : Application.ExecutablePath); } catch { }
+        try { Icon = SimsTheme.AppIcon; } catch { }
 
         var root = new TableLayoutPanel { ColumnCount = 1, AutoSize = true, Dock = DockStyle.Fill };
         Controls.Add(root);
 
-        root.Controls.Add(new SimsHeader("Die Sims", "Grafik- und Starteinstellungen für Windows 10") { Width = 640 });
+        root.Controls.Add(new SimsHeader("SimsWrap", "Starter für Die Sims (2000) unter Windows 10") { Width = 640 });
 
         // ---- Anzeige ----
         var gAnz = Group("Anzeige");
@@ -264,7 +266,7 @@ partial class StarterForm : SimsForm
         root.Controls.Add(lblStatus);
         root.Controls.Add(new Label
         {
-            Text = "the-sims-windows-10-compatibility-and-widescreen-fix · freie Software unter der GNU AGPL v3 oder neuer · OHNE JEDE GEWÄHRLEISTUNG\n(free software under the GNU AGPL v3 or later, ABSOLUTELY NO WARRANTY) · Lizenz: SimsWrap_LICENSE.txt",
+            Text = "the-sims-windows-10-compatibility-and-widescreen-fix · freie Software unter der GNU AGPL v3 oder neuer · OHNE JEDE GEWÄHRLEISTUNG\n(free software under the GNU AGPL v3 or later, ABSOLUTELY NO WARRANTY) · Lizenz: SimsWrap_LICENSE.txt\nInoffizielles Fan-Projekt, nicht mit Electronic Arts oder Maxis verbunden.",
             AutoSize = true, ForeColor = SimsTheme.TextDim, Font = SimsTheme.Font(7.5f), Margin = new Padding(3, 8, 3, 0)
         });
 
@@ -484,7 +486,7 @@ partial class StarterForm : SimsForm
         if (profilePath == null || !File.Exists(profilePath))
         {
             SimsMsg.Show(null, "Die Einstellungen dieser Verknüpfung wurden nicht gefunden:\n" + profilePath +
-                "\n\nBitte im Starter auf „Speichern“ klicken und die Verknüpfung neu anlegen.", "Die Sims", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                "\n\nBitte im Starter auf „Speichern“ klicken und die Verknüpfung neu anlegen.", "SimsWrap", MessageBoxButtons.OK, MessageBoxIcon.Error);
             return false;
         }
         Environment.SetEnvironmentVariable("SIMSWRAP_INI", profilePath);
@@ -529,7 +531,7 @@ partial class StarterForm : SimsForm
     // Startet das Spiel mit den Einstellungen in s; true, wenn es gestartet wurde
     bool LaunchGame(IWin32Window owner)
     {
-        if (!File.Exists(exePath)) { SimsMsg.Show(owner, "Sims.exe nicht gefunden:\n" + exePath, "Die Sims", MessageBoxButtons.OK, MessageBoxIcon.Error); return false; }
+        if (!File.Exists(exePath)) { SimsMsg.Show(owner, "Sims.exe nicht gefunden:\n" + exePath, "SimsWrap", MessageBoxButtons.OK, MessageBoxIcon.Error); return false; }
         var args = new List<string>();
         // Breitbild: Das Spiel kennt nur 800x600 und 1024x768. Es wird mit -r1024x768 gestartet und die
         // beiden Konstanten 1024/768 werden vor dem Start im Speicher durch die gewuenschte Aufloesung ersetzt.
@@ -549,7 +551,7 @@ partial class StarterForm : SimsForm
         }
         catch (Exception e)
         {
-            SimsMsg.Show(owner, "Spiel konnte nicht gestartet werden:\n" + e.Message, "Die Sims", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            SimsMsg.Show(owner, "Spiel konnte nicht gestartet werden:\n" + e.Message, "SimsWrap", MessageBoxButtons.OK, MessageBoxIcon.Error);
             return false;
         }
     }

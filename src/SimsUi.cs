@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-or-later
+﻿// SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 the-sims-windows-10-compatibility-and-widescreen-fix contributors
 // This program is free software: you can redistribute it and/or modify it under the terms of the
 // GNU Affero General Public License as published by the Free Software Foundation, either version 3
@@ -6,8 +6,9 @@
 // See the LICENSE file or <https://www.gnu.org/licenses/>.
 //
 // Shared look for the launcher and the setup, in the style of the game's user interface:
-// dark blue panels, light blue frames, rounded buttons, a comic-style font and a green diamond.
-// Everything is drawn by code; no graphics from the game are used.
+// dark blue panels, light blue frames, rounded buttons, a comic-style font and an own logo
+// (a monitor with a widescreen arrow). No names, logos or graphics of the game are used.
+// Everything is drawn by code.
 using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
@@ -69,23 +70,115 @@ static class SimsTheme
         return p;
     }
 
-    // Green diamond with four shaded faces
-    public static void DrawDiamond(Graphics g, RectangleF r)
+    // Own logo: a monitor with a double arrow (widescreen). Drawn into the square r.
+    public static void DrawLogo(Graphics g, RectangleF r)
     {
         g.SmoothingMode = SmoothingMode.AntiAlias;
-        float cx = r.X + r.Width / 2, top = r.Y, bottom = r.Bottom, mid = r.Y + r.Height * 0.42f;
-        float left = r.X, right = r.Right, inner = cx + r.Width * 0.12f;
-        var c = new PointF(inner, mid);
-        var faces = new[]
+        float s = Math.Min(r.Width, r.Height), x0 = r.X + (r.Width - s) / 2, y0 = r.Y + (r.Height - s) / 2;
+        Func<float, float, float, float, RectangleF> R = (x, y, w, h) => new RectangleF(x0 + x * s, y0 + y * s, w * s, h * s);
+        var navy = Color.FromArgb(10, 22, 60);
+        float line = Math.Max(1f, s / 24f);
+        // stand
+        var neck = R(0.42f, 0.70f, 0.16f, 0.16f);
+        using (var b = new LinearGradientBrush(neck, Color.FromArgb(120, 165, 235), Color.FromArgb(45, 85, 170), LinearGradientMode.Horizontal)) g.FillRectangle(b, neck);
+        var foot = R(0.24f, 0.83f, 0.52f, 0.11f);
+        using (var path = Round(foot, foot.Height / 2))
         {
-            new { P = new[] { new PointF(cx, top), new PointF(left, mid), c }, Col = Color.FromArgb(150, 240, 110) },
-            new { P = new[] { new PointF(cx, top), c, new PointF(right, mid) }, Col = Color.FromArgb(95, 205, 65) },
-            new { P = new[] { new PointF(left, mid), new PointF(cx, bottom), c }, Col = Color.FromArgb(60, 165, 45) },
-            new { P = new[] { c, new PointF(cx, bottom), new PointF(right, mid) }, Col = Color.FromArgb(35, 120, 30) },
-        };
-        foreach (var f in faces) using (var b = new SolidBrush(f.Col)) g.FillPolygon(b, f.P);
-        using (var pen = new Pen(Color.FromArgb(200, 20, 70, 20), Math.Max(1f, r.Width / 28f)))
-            g.DrawPolygon(pen, new[] { new PointF(cx, top), new PointF(right, mid), new PointF(cx, bottom), new PointF(left, mid) });
+            using (var b = new LinearGradientBrush(foot, Color.FromArgb(160, 200, 250), Color.FromArgb(45, 85, 170), LinearGradientMode.Vertical)) g.FillPath(b, path);
+            using (var p = new Pen(navy, line)) g.DrawPath(p, path);
+        }
+        // frame
+        var body = R(0.03f, 0.08f, 0.94f, 0.66f);
+        using (var path = Round(body, s * 0.09f))
+        {
+            using (var b = new LinearGradientBrush(body, Color.FromArgb(190, 220, 255), Color.FromArgb(55, 100, 190), LinearGradientMode.Vertical)) g.FillPath(b, path);
+            using (var p = new Pen(navy, line)) g.DrawPath(p, path);
+        }
+        // screen
+        var scr = R(0.10f, 0.15f, 0.80f, 0.52f);
+        using (var path = Round(scr, s * 0.04f))
+        {
+            using (var b = new LinearGradientBrush(scr, Color.FromArgb(40, 80, 165), Color.FromArgb(8, 20, 62), LinearGradientMode.Vertical)) g.FillPath(b, path);
+            var gloss = new RectangleF(scr.X, scr.Y, scr.Width, scr.Height * 0.45f);
+            using (var gp = Round(gloss, s * 0.04f))
+            using (var b = new LinearGradientBrush(gloss, Color.FromArgb(60, 255, 255, 255), Color.FromArgb(0, 255, 255, 255), LinearGradientMode.Vertical)) g.FillPath(b, gp);
+        }
+        // double arrow across the screen
+        float cy = scr.Y + scr.Height / 2, ax = scr.X + scr.Width * 0.10f, bx = scr.Right - scr.Width * 0.10f;
+        float head = scr.Height * 0.36f, half = scr.Height * 0.30f;
+        using (var p = new Pen(Good, Math.Max(1.2f, s * 0.085f)) { StartCap = LineCap.Flat, EndCap = LineCap.Flat })
+            g.DrawLine(p, ax + head * 0.8f, cy, bx - head * 0.8f, cy);
+        using (var b = new SolidBrush(Good))
+        {
+            g.FillPolygon(b, new[] { new PointF(ax, cy), new PointF(ax + head, cy - half), new PointF(ax + head, cy + half) });
+            g.FillPolygon(b, new[] { new PointF(bx, cy), new PointF(bx - head, cy - half), new PointF(bx - head, cy + half) });
+        }
+    }
+
+    // Window icon made from the logo (sizes 16..48 as 32-bit images, 256 as PNG)
+    static Icon appIcon;
+    public static Icon AppIcon
+    {
+        get
+        {
+            if (appIcon == null)
+                try { appIcon = new Icon(new MemoryStream(IconBytes(16, 20, 24, 32, 48))); } catch { }
+            return appIcon;
+        }
+    }
+
+    public static Bitmap LogoBitmap(int n)
+    {
+        var bmp = new Bitmap(n, n, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+        using (var g = Graphics.FromImage(bmp))
+        {
+            g.Clear(Color.Transparent);
+            g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+            DrawLogo(g, new RectangleF(0, 0, n, n));
+        }
+        return bmp;
+    }
+
+    public static byte[] IconBytes(params int[] sizes)
+    {
+        var images = new byte[sizes.Length][];
+        for (int i = 0; i < sizes.Length; i++)
+        {
+            int n = sizes[i];
+            using (var bmp = LogoBitmap(n))
+            using (var ms = new MemoryStream())
+            {
+                if (n >= 256) bmp.Save(ms, System.Drawing.Imaging.ImageFormat.Png);
+                else
+                {
+                    var w = new BinaryWriter(ms);
+                    int maskRow = ((n + 31) / 32) * 4;
+                    w.Write(40); w.Write(n); w.Write(n * 2); w.Write((short)1); w.Write((short)32);
+                    w.Write(0); w.Write(n * n * 4 + maskRow * n); w.Write(0); w.Write(0); w.Write(0); w.Write(0);
+                    for (int y = n - 1; y >= 0; y--)
+                        for (int x = 0; x < n; x++) { var c = bmp.GetPixel(x, y); w.Write(c.B); w.Write(c.G); w.Write(c.R); w.Write(c.A); }
+                    w.Write(new byte[maskRow * n]);
+                    w.Flush();
+                }
+                images[i] = ms.ToArray();
+            }
+        }
+        using (var ms = new MemoryStream())
+        {
+            var w = new BinaryWriter(ms);
+            w.Write((short)0); w.Write((short)1); w.Write((short)sizes.Length);
+            int offset = 6 + 16 * sizes.Length;
+            for (int i = 0; i < sizes.Length; i++)
+            {
+                int n = sizes[i];
+                w.Write((byte)(n >= 256 ? 0 : n)); w.Write((byte)(n >= 256 ? 0 : n)); w.Write((byte)0); w.Write((byte)0);
+                w.Write((short)1); w.Write((short)32); w.Write(images[i].Length); w.Write(offset);
+                offset += images[i].Length;
+            }
+            foreach (var img in images) w.Write(img);
+            w.Flush();
+            return ms.ToArray();
+        }
     }
 
     // Colours and fonts for ordinary controls (labels, fields, lists); called once for the whole form
@@ -145,7 +238,7 @@ class SimsForm : Form
     }
 }
 
-// Title bar inside the window: diamond, big title, subtitle
+// Title bar inside the window: logo, big title, subtitle
 class SimsHeader : Control
 {
     public string Subtitle;
@@ -162,15 +255,15 @@ class SimsHeader : Control
         var g = e.Graphics;
         g.SmoothingMode = SmoothingMode.AntiAlias;
         g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
-        SimsTheme.DrawDiamond(g, new RectangleF(6, 6, 38, Height - 14));
+        SimsTheme.DrawLogo(g, new RectangleF(2, 4, 56, 56));
         using (var f = SimsTheme.Font(21f, FontStyle.Bold))
         {
-            using (var sh = new SolidBrush(Color.FromArgb(120, 0, 0, 30))) g.DrawString(Text, f, sh, 58, 3);
-            using (var b = new LinearGradientBrush(new Rectangle(0, 0, 10, 40), Color.White, SimsTheme.Title, LinearGradientMode.Vertical)) g.DrawString(Text, f, b, 56, 1);
+            using (var sh = new SolidBrush(Color.FromArgb(120, 0, 0, 30))) g.DrawString(Text, f, sh, 70, 3);
+            using (var b = new LinearGradientBrush(new Rectangle(0, 0, 10, 40), Color.White, SimsTheme.Title, LinearGradientMode.Vertical)) g.DrawString(Text, f, b, 68, 1);
         }
         using (var f = SimsTheme.Font(9.5f))
-        using (var b = new SolidBrush(SimsTheme.TextDim)) g.DrawString(Subtitle ?? "", f, b, 58, 44);
-        using (var p = new Pen(Color.FromArgb(90, SimsTheme.PanelBorder), 1)) g.DrawLine(p, 56, Height - 2, Width - 4, Height - 2);
+        using (var b = new SolidBrush(SimsTheme.TextDim)) g.DrawString(Subtitle ?? "", f, b, 70, 44);
+        using (var p = new Pen(Color.FromArgb(90, SimsTheme.PanelBorder), 1)) g.DrawLine(p, 68, Height - 2, Width - 4, Height - 2);
     }
 }
 
@@ -230,7 +323,7 @@ class SimsBox : GroupBox
     }
 }
 
-// Rounded, shiny button; Primary = green like the diamond
+// Rounded, shiny button; Primary = green like the arrow in the logo
 class SimsButton : Button
 {
     public bool Primary;
@@ -325,7 +418,7 @@ static class SimsMsg
             f.AutoScaleMode = AutoScaleMode.Dpi;
             f.AutoSize = true; f.AutoSizeMode = AutoSizeMode.GrowAndShrink;
             f.Padding = new Padding(14);
-            try { var o = owner as Form; if (o != null && o.Icon != null) f.Icon = o.Icon; else f.Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
+            try { var o = owner as Form; f.Icon = o != null && o.Icon != null ? o.Icon : SimsTheme.AppIcon; } catch { }
             var root = new TableLayoutPanel { ColumnCount = 2, AutoSize = true, BackColor = Color.Transparent };
             f.Controls.Add(root);
             var mark = new SymbolBox(icon) { Width = 44, Height = 52, Margin = new Padding(0, 0, 12, 0) };
@@ -362,7 +455,7 @@ static class SimsMsg
         }
     }
 
-    // Diamond for questions and notes, red/orange sign for errors and warnings
+    // Round sign: red "!" for errors, orange "!" for warnings, blue "?" for questions, blue "i" otherwise
     class SymbolBox : Control
     {
         readonly MessageBoxIcon icon;
@@ -376,16 +469,16 @@ static class SimsMsg
         {
             var g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;
-            if (icon == MessageBoxIcon.Error || icon == MessageBoxIcon.Warning)
-            {
-                var c = icon == MessageBoxIcon.Error ? Color.FromArgb(220, 60, 50) : Color.FromArgb(240, 170, 40);
-                var r = new RectangleF(4, 8, 34, 34);
-                using (var b = new SolidBrush(c)) g.FillEllipse(b, r);
-                using (var p = new Pen(Color.White, 2)) g.DrawEllipse(p, r);
-                using (var f = SimsTheme.Font(17f, FontStyle.Bold))
-                    TextRenderer.DrawText(g, "!", f, Rectangle.Round(r), Color.White, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
-            }
-            else SimsTheme.DrawDiamond(g, new RectangleF(6, 2, 30, 46));
+            Color c; string sign;
+            if (icon == MessageBoxIcon.Error) { c = Color.FromArgb(220, 60, 50); sign = "!"; }
+            else if (icon == MessageBoxIcon.Warning) { c = Color.FromArgb(240, 170, 40); sign = "!"; }
+            else if (icon == MessageBoxIcon.Question) { c = Color.FromArgb(60, 125, 225); sign = "?"; }
+            else { c = Color.FromArgb(60, 125, 225); sign = "i"; }
+            var r = new RectangleF(4, 8, 34, 34);
+            using (var b = new SolidBrush(c)) g.FillEllipse(b, r);
+            using (var p = new Pen(Color.White, 2)) g.DrawEllipse(p, r);
+            using (var f = SimsTheme.Font(17f, FontStyle.Bold))
+                TextRenderer.DrawText(g, sign, f, Rectangle.Round(r), Color.White, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
         }
     }
 }

@@ -4,7 +4,7 @@
 
 **English** · [Deutsch](#deutsch)
 
-**Makes The Sims (2000) run again on Windows 10.** Out of the box, the game no longer starts on Windows 10 – this project fixes that.
+**Makes The Sims (2000) run again on Windows 10.** Out of the box, the game no longer starts on Windows 10 – this project fixes that. Also tested on Windows 11 26H2, where it works as well.
 It consists of a DirectDraw wrapper, a settings launcher and a setup program. The game runs in borderless fullscreen or in a window, scaled to modern monitor resolutions and, if you like, in **16:9, 16:10 or 21:9**.
 
 > **Note:** This is an unofficial fan project. It is not affiliated with Electronic Arts or Maxis.
@@ -103,7 +103,7 @@ The results are placed in `bin\`. `SimsWrap-Setup.exe` already contains all othe
 
 ## Compatibility
 
-- Developed and tested with the German version of the base game (build of 06.01.2000) on Windows 10 22H2.
+- Developed and tested with the German version of the base game (build of 06.01.2000) on Windows 10 22H2. Also tested on Windows 11 26H2, where it works as well. A `Sims.exe` without SafeDisc is needed there too.
 - The wrapper is not tied to one game version:
   - The widescreen spot is found by pattern search.
   - If it is not found, or if the program code is packed or encrypted, the game starts at 1024×768 without asking.
@@ -145,7 +145,7 @@ It comes with ABSOLUTELY NO WARRANTY. The licence applies only to the code in th
 
 [English](#english) · **Deutsch**
 
-**Macht Die Sims (2000) unter Windows 10 wieder lauffähig.** Von Haus aus startet das Spiel unter Windows 10 nicht mehr – dieses Projekt behebt das.
+**Macht Die Sims (2000) unter Windows 10 wieder lauffähig.** Von Haus aus startet das Spiel unter Windows 10 nicht mehr – dieses Projekt behebt das. Auch unter Windows 11 26H2 getestet, dort funktioniert es ebenfalls.
 Es besteht aus einem DirectDraw-Wrapper, einem Einstellungsprogramm und einem Setup. Das Spiel läuft im randlosen Vollbild oder im Fenster, auf moderne Monitorauflösungen skaliert und auf Wunsch in **16:9, 16:10 oder 21:9**.
 
 > **Hinweis:** Dies ist ein inoffizielles Fan-Projekt. Es ist nicht mit Electronic Arts oder Maxis verbunden.
@@ -244,7 +244,7 @@ Die Ergebnisse landen in `bin\`. `SimsWrap-Setup.exe` enthält bereits alle ande
 
 ## Kompatibilität
 
-- Entwickelt und getestet mit der deutschen Version des Grundspiels (Build vom 06.01.2000) unter Windows 10 22H2.
+- Entwickelt und getestet mit der deutschen Version des Grundspiels (Build vom 06.01.2000) unter Windows 10 22H2. Auch unter Windows 11 26H2 getestet, dort funktioniert es ebenfalls. Eine `Sims.exe` ohne SafeDisc ist auch dort nötig.
 - Der Wrapper hängt nicht an einer bestimmten Spielversion:
   - Die Breitbild-Stelle wird per Mustersuche gefunden.
   - Wird sie nicht gefunden oder ist der Programmcode gepackt bzw. verschlüsselt, startet das Spiel ohne Rückfrage mit 1024×768.

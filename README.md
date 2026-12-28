@@ -72,6 +72,11 @@ All pictures were taken with this fix on Windows 10. The launcher and the setup 
    - Back up the original `Sims.exe` in the game folder, for example by renaming it to `Sims.exe.original`.
    - Copy the SafeDisc-free `Sims.exe` into the game folder, overwriting the old one. It must match your game version and language.
    - If you have it in an archive (ZIP or self-extracting), unpack the archive first, for example with 7-Zip. Renaming the archive to `Sims.exe` does not work, and old self-extracting archives do not start on 64-bit Windows.
+   - Known to work: the German `Sims.exe` (build of 06.01.2000) with a size of 2,166,784 bytes and this SHA-256 checksum. Other versions and languages have a different one.
+     ```
+     4D523452BC70DDD11D1E691B2E06647EABA5397CAF15A949C458B8EABB2E38CC
+     ```
+     To check your file, open PowerShell in the game folder and run `Get-FileHash Sims.exe`.
    - This project does **not** provide such a file. Check whether you may use it where you live: in some countries, for example Germany, bypassing copy protection is restricted.
    - Without this step the game will not start, even with the wrapper installed.
 2. Download **SimsWrap-Setup.exe** from the [latest release](https://github.com/unikum-sol/the-sims-windows-10-compatibility-and-widescreen-fix/releases/latest) and run it.
@@ -213,6 +218,11 @@ Alle Bilder entstanden mit diesem Fix unter Windows 10.
    - Die originale `Sims.exe` im Spielordner sichern, zum Beispiel in `Sims.exe.original` umbenennen.
    - Die SafeDisc-freie `Sims.exe` in den Spielordner kopieren und die alte damit überschreiben. Sie muss zu deiner Spielversion und Sprache passen.
    - Liegt sie in einem Archiv (ZIP oder selbstentpackend), das Archiv zuerst entpacken, zum Beispiel mit 7-Zip. Es nur in `Sims.exe` umzubenennen, funktioniert nicht, und alte selbstentpackende Archive starten unter 64-Bit-Windows nicht.
+   - Nachweislich funktioniert die deutsche `Sims.exe` (Build vom 06.01.2000) mit 2.166.784 Bytes und dieser SHA-256-Prüfsumme. Andere Versionen und Sprachen haben eine andere.
+     ```
+     4D523452BC70DDD11D1E691B2E06647EABA5397CAF15A949C458B8EABB2E38CC
+     ```
+     Zum Prüfen PowerShell im Spielordner öffnen und `Get-FileHash Sims.exe` eingeben.
    - Dieses Projekt stellt eine solche Datei **nicht** bereit. Prüfe, ob du sie bei dir verwenden darfst: In manchen Ländern, zum Beispiel in Deutschland, ist das Umgehen eines Kopierschutzes eingeschränkt.
    - Ohne diesen Schritt startet das Spiel nicht, auch nicht mit installiertem Wrapper.
 2. **SimsWrap-Setup.exe** aus dem [neuesten Release](https://github.com/unikum-sol/the-sims-windows-10-compatibility-and-widescreen-fix/releases/latest) herunterladen und starten.

@@ -29,3 +29,6 @@ NoSound=0
 NoDx6=0
 ; 1 = vor dem Start fragen, ob ein geschuetzter Spielordner zum Speichern freigegeben werden soll
 AskAccess=1
+[Launcher]
+; Sprache von Starter und Setup: de = Deutsch, en = Englisch, leer = wie Windows
+Language=

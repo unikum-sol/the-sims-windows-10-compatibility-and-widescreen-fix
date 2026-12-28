@@ -7,13 +7,15 @@
 **Makes The Sims (2000) run again on Windows 10.** Out of the box, the game no longer starts on Windows 10 – this project fixes that. Also tested on Windows 11 26H2, where it works as well.
 It consists of a DirectDraw wrapper, a settings launcher and a setup program. The game runs in borderless fullscreen or in a window, scaled to modern monitor resolutions and, if you like, in **16:9, 16:10 or 21:9**.
 
+**Only for the original version of The Sims from 2000 (CD).** This fix will most likely not work with *The Sims: Legacy Collection*, the new release from 2025 (see [Compatibility](#compatibility)).
+
 > **Note:** This is an unofficial fan project. It is not affiliated with Electronic Arts or Maxis.
 > "The Sims" ("Die Sims") is a trademark of Electronic Arts Inc.
 > This repository contains **no game files**. You need your own, legally obtained copy of the game.
 
 ## Screenshots
 
-All pictures were taken with this fix on Windows 10. The launcher and the setup are shown in German (the setup follows the system language).
+All pictures were taken with this fix on Windows 10.
 
 **Same house, same zoom level – original 4:3 compared with widescreen:**
 
@@ -33,19 +35,19 @@ All pictures were taken with this fix on Windows 10. The launcher and the setup 
 
 | Launcher | Choosing the game resolution |
 |---|---|
-| <img src="docs/screenshots/launcher.png" alt="Launcher" width="400"> | <img src="docs/screenshots/launcher-resolutions.png" alt="Launcher with the list of game resolutions" width="400"> |
+| <img src="docs/screenshots/launcher-en.png" alt="Launcher" width="400"> | <img src="docs/screenshots/launcher-resolutions-en.png" alt="Launcher with the list of game resolutions" width="400"> |
 
 | Setup | Setup after installing |
 |---|---|
-| <img src="docs/screenshots/setup.png" alt="Setup" width="400"> | <img src="docs/screenshots/setup-installed.png" alt="Setup after installing" width="400"> |
+| <img src="docs/screenshots/setup-en.png" alt="Setup" width="400"> | <img src="docs/screenshots/setup-installed-en.png" alt="Setup after installing" width="400"> |
 
 "Save" in the launcher offers a desktop shortcut for the chosen resolution:
 
-<img src="docs/screenshots/launcher-shortcut.png" alt="Question about the desktop shortcut" width="430">
+<img src="docs/screenshots/launcher-shortcut-en.png" alt="Question about the desktop shortcut" width="430">
 
 When there is a new version, the launcher shows what has changed (example):
 
-<img src="docs/screenshots/launcher-update.png" alt="Window that offers an update" width="430">
+<img src="docs/screenshots/launcher-update-en.png" alt="Window that offers an update" width="430">
 
 <sub>Game screenshots: The Sims © Electronic Arts Inc. They are shown only to illustrate what this fix does.</sub>
 
@@ -71,6 +73,7 @@ When there is a new version, the launcher shows what has changed (example):
   - It starts the game suspended and replaces the two values **in memory only**. The exe file is never modified.
   - The wrapper widens the catalog bar in buy, build and live mode at runtime from the original graphic. The result is stored in `SimsWrap_Cache`.
 - **SimsWrap-Setup.exe** is a graphical installer. It copies all files into your game folder.
+- **English and German:** The launcher and the setup speak both languages. They follow the language of Windows, and the switch at the top right changes it at any time. The launcher remembers your choice.
 
 ## Installation
 
@@ -100,7 +103,7 @@ When there is a new version, the launcher shows what has changed (example):
 **Uninstall:** run Setup, choose the game folder and click **Uninstall**. A previously backed-up `ddraw.dll` is restored. The launcher's desktop shortcuts and their settings files are removed as well. `UserData` and `Music` stay writable, and copied music and backups of savegames are kept.
 
 **Command line (optional):** `SimsWrap-Setup.exe /dir "C:\Games\The Sims" /install /quiet`
-(also `/uninstall` and `/noshortcut`).
+(also `/uninstall`, `/noshortcut` and `/language en` or `/language de`).
 
 If the game folder needs administrator rights, for example under `C:\Program Files`, Setup offers to restart as administrator. The launcher does not need administrator rights: it then keeps its settings in `%LOCALAPPDATA%\SimsWrap`. It only asks for them if `UserData` or `Music` still have to be made writable, or to install an update.
 
@@ -109,7 +112,7 @@ If the game folder needs administrator rights, for example under `C:\Program Fil
 Since version 1.1.0, the launcher finds new versions by itself:
 
 - Once a week, when it starts, it asks GitHub for the latest release. If there is a new version, a window shows what has changed.
-- Nothing is installed until you click **Jetzt aktualisieren** (update now). With **Später** (later) everything stays as it is, and a green button in the launcher reminds you.
+- Nothing is installed until you click **Update now**. With **Later** everything stays as it is, and a green button in the launcher reminds you.
 - The update takes a few seconds. After that the launcher opens again. Your settings and savegames are kept.
 - The button **Updates** in the launcher searches right away. There you can also choose how often it searches: at every start, daily, weekly, monthly or never.
 - If you start the game with a desktop shortcut, the search runs in the background. The launcher then shows a new version once, before the next start of the game.
@@ -118,7 +121,7 @@ The game must be closed during an update. If the game folder is protected, Windo
 
 **What is checked:** the launcher only downloads the Setup of this project from GitHub and compares its SHA-256 checksum with the one that GitHub states. If they do not match, nothing is changed. If the new version does not start, the launcher puts the old one back.
 
-**What is sent:** only the request to GitHub, with the name and version of the program (`SimsWrap/1.1.0`). As with every website, GitHub sees your IP address.
+**What is sent:** only the request to GitHub, with the name and version of the program (`SimsWrap/1.2.0`). As with every website, GitHub sees your IP address.
 
 **By hand:** download the new Setup from the [latest release](https://github.com/unikum-sol/the-sims-windows-10-compatibility-and-widescreen-fix/releases/latest), run it and click **Install**. Versions before 1.1.0 cannot search for updates, so this is the way from there to a newer version.
 
@@ -134,20 +137,21 @@ The results are placed in `bin\`. `SimsWrap-Setup.exe` already contains all othe
 
 ## Compatibility
 
+- **Original version only:** This fix is made for the original game from 2000. It has not been tested with *The Sims: Legacy Collection*, the new release from 2025, and will most likely not work there. That version draws its picture with Vulkan. The original uses DirectDraw, and that is the part the wrapper replaces. According to EA, the Legacy Collection runs on Windows 10 and 11 by itself and supports widescreen.
 - Developed and tested with the German version of the base game (build of 06.01.2000) on Windows 10 22H2. Also tested on Windows 11 26H2, where it works as well. A `Sims.exe` without SafeDisc is needed there too.
-- The wrapper is not tied to one game version:
+- The wrapper is not tied to one build of the original game:
   - The widescreen spot is found by pattern search.
   - If it is not found, or if the program code is packed or encrypted, the game starts at 1024×768 without asking.
   - The reason is then written to `SimsWrap.log`.
 - **Copy protection:** Windows 10 has blocked the driver of the CD copy protection SafeDisc since 2015. Versions with SafeDisc therefore cannot start on Windows 10 at all. You need a `Sims.exe` without SafeDisc (see installation step 1). This project does not solve that and provides no such file.
-- Expansion packs and other language versions are untested. Reports are welcome, preferably as an issue.
+- Expansion packs, older collections such as the *Complete Collection* and other language versions are untested. Reports are welcome, preferably as an issue.
 - The neighbourhood and family screens are fixed 800×600 graphics and have borders in widescreen.
 - The game cannot draw wider than 2048 pixels internally (a Direct3D limit built into Sims.exe). On 21:9 monitors such as 2560×1080 or 3440×1440, choose 2048×864; the wrapper scales it up to the monitor. If `SimsWrap.ini` asks for a wider resolution, the launcher reduces it to 2048 pixels wide with the same aspect ratio.
 - At the farthest zoom level the game only draws the area around the lot (about 1700 pixels wide). At wider resolutions there are black bars on the left and right there; one zoom level closer, the picture is full.
 
 ## Troubleshooting
 
-**The game does not start after clicking "Spielen" (Play).** Up to version 1.0.2 the launcher simply closed, even if the game had quit right away. Now it shows a message. Possible causes:
+**The game does not start after clicking "Play".** Up to version 1.0.2 the launcher simply closed, even if the game had quit right away. Now it shows a message. Possible causes:
 
 - `Sims.exe` still has the SafeDisc copy protection. Launcher and Setup point this out (see [Installation](#installation), step 1).
 - `Sims.exe` is not the game at all, for example a renamed archive, an old 16-bit program or an incomplete copy. Windows then reports an unsupported 16-bit application or an incompatible version. Launcher and Setup point this out as well.
@@ -157,19 +161,19 @@ The results are placed in `bin\`. `SimsWrap-Setup.exe` already contains all othe
 **No sound at all, not even effects and voices.** The original setup leaves the music on the CD. If the game does not find its music, it switches off all sound. This happens without the CD, and always after an installation over the network, because the game refuses paths such as `\\server\folder`.
 
 - Since version 1.1.0, effects and voices play even without the music.
-- To get the music as well, click **Musik holen…** (get music) in the launcher. It copies the `Music` folder (about 195 MB) from the CD, a copy of the CD or the network into the game folder. The game then no longer needs the CD for its music. The button is only shown if the music is missing.
+- To get the music as well, click **Get music…** in the launcher. It copies the `Music` folder (about 195 MB) from the CD, a copy of the CD or the network into the game folder. The game then no longer needs the CD for its music. The button is only shown if the music is missing.
 
 **The game cannot save ("Fehler beim Speichern des Hauses", error saving the house).** The game keeps its savegames in its own folder, in `UserData`. Windows does not let normal users write there if the game is installed under `C:\Program Files`. Sometimes Windows redirects the files to the user profile without telling you, sometimes saving simply fails.
 
 - Run Setup 1.1.0 or later and click **Install**. It makes `UserData` writable. The launcher checks this before every start as well and offers to do the same.
 - If Windows has redirected savegames before, they are taken over into the game folder. Files that they replace are backed up in `%LOCALAPPDATA%\SimsWrap`.
 
-The error report `SimsWrap_Fehlerbericht.txt` contains the Windows version, details of the game files, the settings, the matching entries of the Windows event log and `SimsWrap.log`. It is only saved on your PC and never sent automatically. If you ask for help, please attach it.
+The error report `SimsWrap_error_report.txt` contains the Windows version, details of the game files, the settings, the matching entries of the Windows event log and `SimsWrap.log`. It is only saved on your PC and never sent automatically. If you ask for help, please attach it.
 
 - With `Log=1` in `SimsWrap.ini`, the wrapper writes `SimsWrap.log` into the game folder. If that folder is write protected, log and error report are placed in `%LOCALAPPDATA%\SimsWrap`.
 - An empty file `SimsWrap_foto.anf` in the game folder saves the current game picture as `SimsWrap_foto.bmp`.
 - An empty file `SimsWrap_maustrace.anf` records the next 400 mouse positions in the log.
-- Choose "Original-Vollbild" (original fullscreen) in the launcher to switch the wrapper off.
+- Choose "Original fullscreen" in the launcher to switch the wrapper off.
 
 ## Licence
 
@@ -188,6 +192,8 @@ It comes with ABSOLUTELY NO WARRANTY. The licence applies only to the code in th
 
 **Macht Die Sims (2000) unter Windows 10 wieder lauffähig.** Von Haus aus startet das Spiel unter Windows 10 nicht mehr – dieses Projekt behebt das. Auch unter Windows 11 26H2 getestet, dort funktioniert es ebenfalls.
 Es besteht aus einem DirectDraw-Wrapper, einem Einstellungsprogramm und einem Setup. Das Spiel läuft im randlosen Vollbild oder im Fenster, auf moderne Monitorauflösungen skaliert und auf Wunsch in **16:9, 16:10 oder 21:9**.
+
+**Nur für die Original-Version von Die Sims aus dem Jahr 2000 (CD).** Mit *Die Sims: Legacy Collection*, der Neuauflage von 2025, funktioniert dieser Fix sehr wahrscheinlich nicht (siehe [Kompatibilität](#kompatibilität)).
 
 > **Hinweis:** Dies ist ein inoffizielles Fan-Projekt. Es ist nicht mit Electronic Arts oder Maxis verbunden.
 > „Die Sims“ („The Sims“) ist eine Marke von Electronic Arts Inc.
@@ -253,6 +259,7 @@ Gibt es eine neue Version, zeigt der Starter, was sich geändert hat (Beispiel):
   - Er startet das Spiel angehalten und ersetzt die beiden Werte **nur im Arbeitsspeicher**. Die exe-Datei wird nie verändert.
   - Die Katalogleiste im Kauf-, Bau- und Lebensmodus verbreitert der Wrapper zur Laufzeit aus der Originalgrafik. Das Ergebnis liegt in `SimsWrap_Cache`.
 - **SimsWrap-Setup.exe** ist ein grafisches Installationsprogramm. Es kopiert alle Dateien in deinen Spielordner.
+- **Deutsch und Englisch:** Starter und Setup gibt es in beiden Sprachen. Sie richten sich nach der Sprache von Windows, und mit dem Schalter oben rechts stellst du sie jederzeit um. Der Starter merkt sich deine Wahl.
 
 ## Installation
 
@@ -282,7 +289,7 @@ Gibt es eine neue Version, zeigt der Starter, was sich geändert hat (Beispiel):
 **Deinstallieren:** Das Setup starten, den Spielordner auswählen und auf **Deinstallieren** klicken. Eine zuvor gesicherte `ddraw.dll` wird wiederhergestellt. Die Desktop-Verknüpfungen des Starters und ihre Einstellungsdateien werden ebenfalls entfernt. `UserData` und `Music` bleiben beschreibbar, und kopierte Musik sowie Sicherungen von Spielständen bleiben erhalten.
 
 **Befehlszeile (optional):** `SimsWrap-Setup.exe /dir "C:\Spiele\Die Sims" /install /quiet`
-(außerdem `/uninstall` und `/noshortcut`).
+(außerdem `/uninstall`, `/noshortcut` und `/language de` oder `/language en`).
 
 Braucht der Spielordner Administratorrechte, zum Beispiel unter `C:\Programme`, bietet das Setup an, sich als Administrator neu zu starten. Der Starter braucht keine Administratorrechte: Er legt seine Einstellungen dann in `%LOCALAPPDATA%\SimsWrap` ab. Er fragt nur danach, wenn `UserData` oder `Music` noch freigegeben werden müssen oder wenn er ein Update installiert.
 
@@ -300,7 +307,7 @@ Während des Updates darf das Spiel nicht laufen. Ist der Spielordner geschützt
 
 **Was geprüft wird:** Der Starter lädt nur das Setup dieses Projekts von GitHub und vergleicht dessen SHA-256-Prüfsumme mit der, die GitHub nennt. Stimmen sie nicht überein, wird nichts geändert. Startet die neue Version nicht, holt der Starter die alte zurück.
 
-**Was gesendet wird:** Nur die Anfrage an GitHub mit Name und Version des Programms (`SimsWrap/1.1.0`). Wie bei jeder Webseite sieht GitHub dabei deine IP-Adresse.
+**Was gesendet wird:** Nur die Anfrage an GitHub mit Name und Version des Programms (`SimsWrap/1.2.0`). Wie bei jeder Webseite sieht GitHub dabei deine IP-Adresse.
 
 **Von Hand:** Das neue Setup aus dem [neuesten Release](https://github.com/unikum-sol/the-sims-windows-10-compatibility-and-widescreen-fix/releases/latest) herunterladen, starten und auf **Installieren** klicken. Versionen vor 1.1.0 können nicht nach Updates suchen, von dort führt nur dieser Weg zu einer neueren Version.
 
@@ -316,13 +323,14 @@ Die Ergebnisse landen in `bin\`. `SimsWrap-Setup.exe` enthält bereits alle ande
 
 ## Kompatibilität
 
+- **Nur die Original-Version:** Dieser Fix ist für das Original aus dem Jahr 2000 gemacht. Mit *Die Sims: Legacy Collection*, der Neuauflage von 2025, ist er nicht getestet und funktioniert dort sehr wahrscheinlich nicht. Sie zeichnet ihr Bild mit Vulkan. Das Original nutzt DirectDraw, und genau das ersetzt der Wrapper. Laut EA läuft die Legacy Collection von sich aus unter Windows 10 und 11 und unterstützt Breitbild.
 - Entwickelt und getestet mit der deutschen Version des Grundspiels (Build vom 06.01.2000) unter Windows 10 22H2. Auch unter Windows 11 26H2 getestet, dort funktioniert es ebenfalls. Eine `Sims.exe` ohne SafeDisc ist auch dort nötig.
-- Der Wrapper hängt nicht an einer bestimmten Spielversion:
+- Der Wrapper hängt nicht an einem bestimmten Build des Originals:
   - Die Breitbild-Stelle wird per Mustersuche gefunden.
   - Wird sie nicht gefunden oder ist der Programmcode gepackt bzw. verschlüsselt, startet das Spiel ohne Rückfrage mit 1024×768.
   - Der Grund steht dann in `SimsWrap.log`.
 - **Kopierschutz:** Den Treiber des CD-Kopierschutzes SafeDisc blockiert Windows 10 seit 2015. Versionen mit SafeDisc starten deshalb unter Windows 10 grundsätzlich nicht. Du brauchst eine `Sims.exe` ohne SafeDisc (siehe Installation, Schritt 1). Dieses Projekt löst das nicht und stellt keine solche Datei bereit.
-- Erweiterungspacks und andere Sprachversionen sind ungetestet. Erfahrungsberichte sind willkommen, gern als Issue.
+- Erweiterungspacks, ältere Sammlungen wie die *Complete Collection* und andere Sprachversionen sind ungetestet. Erfahrungsberichte sind willkommen, gern als Issue.
 - Die Nachbarschafts- und Familienbildschirme sind feste 800×600-Grafiken und haben im Breitbild Ränder.
 - Breiter als 2048 Pixel kann das Spiel intern nicht zeichnen (eine Direct3D-Grenze in der Sims.exe). Auf 21:9-Monitoren wie 2560×1080 oder 3440×1440 2048×864 wählen; der Wrapper skaliert das auf den Monitor hoch. Verlangt die `SimsWrap.ini` eine breitere Auflösung, verkleinert der Starter sie auf 2048 Pixel Breite mit gleichem Seitenverhältnis.
 - In der weitesten Zoomstufe zeichnet das Spiel nur die Umgebung des Grundstücks (etwa 1700 Pixel breit). Bei breiteren Auflösungen bleiben dort links und rechts schwarze Streifen; eine Zoomstufe näher ist das Bild voll.

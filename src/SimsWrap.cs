@@ -11,13 +11,14 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
 
 [assembly: System.Reflection.AssemblyVersion("1.0.0.0")] // bleibt 1.0.0.0, ddraw.il bindet an diese Version
-[assembly: System.Reflection.AssemblyFileVersion("1.1.0.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.2.0.0")]
 
 namespace SimsWrap
 {
@@ -239,6 +240,8 @@ namespace SimsWrap
         // Initialisierung
         // ======================================================================
         // Ein Fehler hier wuerde Sims.exe ohne jede Meldung beenden, deshalb abfangen und anzeigen
+        // Sprache des Starters, ohne ihn die von Windows
+        static string Text(string en, string de) { return (Environment.GetEnvironmentVariable("SIMSWRAP_LANGUAGE") ?? CultureInfo.CurrentUICulture.TwoLetterISOLanguageName) == "de" ? de : en; }
         static void Init()
         {
             if (initDone) return;
@@ -246,7 +249,7 @@ namespace SimsWrap
             catch (Exception e)
             {
                 L.W("SimsWrap konnte nicht gestartet werden: " + e);
-                N.MessageBoxW(IntPtr.Zero, "SimsWrap konnte nicht gestartet werden:\n" + e.Message, "SimsWrap", 0x10010 /*ICONERROR | SETFOREGROUND*/);
+                N.MessageBoxW(IntPtr.Zero, Text("SimsWrap could not be started:\n", "SimsWrap konnte nicht gestartet werden:\n") + e.Message, "SimsWrap", 0x10010 /*ICONERROR | SETFOREGROUND*/);
                 Environment.Exit(1);
             }
         }
@@ -271,7 +274,7 @@ namespace SimsWrap
                 try { Cfg.Load(ini); } catch (Exception e) { cfgError = e.Message; } // z. B. von einem anderen Programm gesperrt
                 string log = Environment.GetEnvironmentVariable("SIMSWRAP_LOG"); // vom Starter, wenn der Spielordner schreibgeschuetzt ist
                 L.Open(string.IsNullOrEmpty(log) ? Path.Combine(dir, "SimsWrap.log") : log);
-                L.W("SimsWrap 1.1.0 geladen. Befehlszeile: " + Environment.CommandLine);
+                L.W("SimsWrap 1.2.0 geladen. Befehlszeile: " + Environment.CommandLine);
                 if (cfgError != null) L.W("Einstellungen nicht lesbar, Voreinstellungen gelten: " + cfgError);
                 L.W("Einstellungen aus " + ini);
                 L.W(string.Format("Config: Enabled={0} Vollbild={1} Monitor='{2}' Ausgabe={3}x{4}@{5} Fenster={6}x{7} Skalierung={8} Weich={9} MaxFps={10}",
@@ -284,7 +287,7 @@ namespace SimsWrap
                 N.GetSystemDirectoryA(sb, 260);
                 string sys = Path.Combine(sb.ToString(), "ddraw.dll");
                 realDll = N.LoadLibraryA(sys);
-                if (realDll == IntPtr.Zero) throw new Exception("DirectDraw von Windows fehlt (" + sys + ").");
+                if (realDll == IntPtr.Zero) throw new Exception(Text("DirectDraw of Windows is missing (", "DirectDraw von Windows fehlt (") + sys + ").");
                 L.W("Echte ddraw.dll: " + sys + " -> 0x" + realDll.ToString("X"));
                 pCreate = N.GetProcAddress(realDll, "DirectDrawCreate");
                 pCreateEx = N.GetProcAddress(realDll, "DirectDrawCreateEx");

@@ -9,7 +9,6 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
-using System.Globalization;
 using System.IO;
 using System.Text;
 
@@ -95,11 +94,16 @@ static class GameCheck
         try { return Inspect(exe).SafeDisc; } catch { return false; }
     }
 
-    public class Wrong { public string What, Advice; }
+    public class Wrong
+    {
+        public string En, De, EnDo, DeDo, Exe; public long Size;
+        public string What { get { return T.S("This Sims.exe " + En, "Diese Sims.exe " + De) + "."; } }
+        public string Advice { get { return T.S(EnDo + "\n\nWrong file (", DeDo + "\n\nFalsche Datei (") + Size.ToString("N0", T.Culture) + T.S(" bytes", " Bytes") + "):\n" + Exe; } }
+    }
 
     // Why this file cannot be the game, or null if nothing speaks against it. Windows only says that the version of "%1" is not
     // compatible. A file that cannot be read is not judged here, Windows names the reason when it is started.
-    public static Wrong WrongFile(string exe, bool german)
+    public static Wrong WrongFile(string exe)
     {
         ExeInfo info; long size;
         try { info = Inspect(exe); size = new FileInfo(exe).Length; } catch { return null; }
@@ -127,10 +131,7 @@ static class GameCheck
             enDo = "The archive was probably renamed instead of unpacked. Please open it with a program such as 7-Zip and copy the Sims.exe from it into the game folder.";
             deDo = "Vermutlich wurde das Archiv umbenannt statt entpackt. Bitte das Archiv mit einem Packprogramm wie 7-Zip öffnen und die Sims.exe daraus in den Spielordner kopieren.";
         }
-        string bytes = size.ToString("N0", CultureInfo.GetCultureInfo(german ? "de-DE" : "en-US"));
-        return german
-            ? new Wrong { What = "Diese Sims.exe " + de + ".", Advice = deDo + "\n\nFalsche Datei (" + bytes + " Bytes):\n" + exe }
-            : new Wrong { What = "This Sims.exe " + en + ".", Advice = enDo + "\n\nWrong file (" + bytes + " bytes):\n" + exe };
+        return new Wrong { En = en, De = de, EnDo = enDo, DeDo = deDo, Exe = exe, Size = size };
     }
 
     public static bool IsRunning(string dir)
@@ -150,6 +151,13 @@ static class GameCheck
         uint h = 2166136261;
         foreach (char c in Path.GetFullPath(gameDir).TrimEnd('\\').ToLowerInvariant()) h = unchecked((h ^ c) * 16777619);
         return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SimsWrap", h.ToString("X8"));
+    }
+
+    // The settings that count: those in the game folder or, if they are newer, those in the user profile
+    public static string Newest(string dir, string name)
+    {
+        string a = Path.Combine(dir, name), b = Path.Combine(UserDir(dir), name);
+        return File.Exists(b) && (!File.Exists(a) || File.GetLastWriteTimeUtc(b) > File.GetLastWriteTimeUtc(a)) ? b : a;
     }
 
     public static bool CanWrite(string dir)

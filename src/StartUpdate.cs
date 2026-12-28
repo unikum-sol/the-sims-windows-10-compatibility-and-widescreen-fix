@@ -63,7 +63,7 @@ class UpdateMemory
         try
         {
             var r = Release.Latest();
-            if (r != null) Searched(r); else Failed("unbrauchbare Antwort");
+            if (r != null) Searched(r); else Failed(NoUse);
             return r;
         }
         catch (Exception e)
@@ -73,6 +73,8 @@ class UpdateMemory
             return null;
         }
     }
+
+    public static string NoUse { get { return T.S("The answer from GitHub was not usable.", "Die Antwort von GitHub war nicht verwertbar."); } }
 
     bool Load()
     {
@@ -110,7 +112,7 @@ class UpdateMemory
             try
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(file));
-                File.WriteAllLines(file, new[] { "; Suche nach neuen Versionen von SimsWrap (geschrieben von 'Die Sims Starter')", "Check=" + check,
+                File.WriteAllLines(file, new[] { T.S("; Search for new versions of SimsWrap (written by 'Die Sims Starter')", "; Suche nach neuen Versionen von SimsWrap (geschrieben von 'Die Sims Starter')"), "Check=" + check,
                     "Last=" + last.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture), "Found=" + found, "Shown=" + shown, "Error=" + Regex.Replace(error, @"\s+", " ") }, Encoding.UTF8);
             }
             catch (IOException) { }
@@ -204,7 +206,7 @@ partial class StarterForm
         catch (UnauthorizedAccessException) { }
         catch (IOException) { }
     }
-    public void ShowUpdated() { lblStatus.Text = "SimsWrap ist jetzt auf Version " + Release.Own + "."; }
+    public void ShowUpdated() { lblStatus.Text = T.S("SimsWrap has been updated to version ", "SimsWrap ist jetzt auf Version ") + Release.Own + "."; }
 }
 
 class UpdateForm : SimsForm
@@ -241,7 +243,7 @@ class UpdateForm : SimsForm
 
         var root = new TableLayoutPanel { ColumnCount = 1, AutoSize = true, Dock = DockStyle.Fill };
         Controls.Add(root);
-        root.Controls.Add(new SimsHeader("Updates", "Installiert ist SimsWrap " + Release.Own) { Width = 540 });
+        root.Controls.Add(new SimsHeader("Updates", T.S("Installed: SimsWrap ", "Installiert ist SimsWrap ") + Release.Own, 540));
         lblState = new Label { AutoSize = false, Width = 540, Height = 28, Font = SimsTheme.Font(12f, FontStyle.Bold), Margin = new Padding(3, 0, 3, 2), Name = "lblState" };
         lblInfo = new Label { AutoSize = false, Width = 540, Height = 58, ForeColor = SimsTheme.TextDim, Margin = new Padding(3, 0, 3, 4), Name = "lblInfo" };
         txtNotes = new TextBox { Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, Width = 540, Height = 170, Margin = new Padding(3), TabStop = false, Name = "txtNotes" };
@@ -251,9 +253,9 @@ class UpdateForm : SimsForm
         root.Controls.AddRange(new Control[] { lblState, lblInfo, txtNotes, room });
 
         var row = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, 4, 0, 0), Padding = new Padding(0, 0, 0, 5) }; // unten Platz, weil SimsTheme das Auswahlfeld hoeher macht
-        row.Controls.Add(new Label { Text = "Automatisch suchen:", AutoSize = true, Margin = new Padding(3, 7, 8, 3) });
+        row.Controls.Add(new Label { Text = T.S("Search automatically:", "Automatisch suchen:"), AutoSize = true, Margin = new Padding(3, 7, 8, 3) });
         var cbCheck = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 240, Name = "cbCheck" };
-        cbCheck.Items.AddRange(new object[] { "bei jedem Start", "täglich", "wöchentlich (empfohlen)", "monatlich", "nie" });
+        cbCheck.Items.AddRange(new object[] { T.S("at every start", "bei jedem Start"), T.S("daily", "täglich"), T.S("weekly (recommended)", "wöchentlich (empfohlen)"), T.S("monthly", "monatlich"), T.S("never", "nie") });
         cbCheck.SelectedIndex = Array.IndexOf(UpdateMemory.Choices, memory.Check);
         cbCheck.SelectedIndexChanged += (o, e) => memory.Check = UpdateMemory.Choices[cbCheck.SelectedIndex];
         row.Controls.Add(cbCheck);
@@ -262,7 +264,7 @@ class UpdateForm : SimsForm
         var buttons = new FlowLayoutPanel { FlowDirection = FlowDirection.RightToLeft, AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(0, 7, 0, 0) };
         btnMain = new SimsButton { Width = 190, Height = 36, Name = "btnMain" };
         btnClose = new SimsButton { Width = 120, Height = 36, Name = "btnClose" };
-        var btnPage = new SimsButton { Text = "Download-Seite", Width = 160, Height = 36, Name = "btnPage" };
+        var btnPage = new SimsButton { Text = T.S("Download page", "Download-Seite"), Width = 160, Height = 36, Name = "btnPage" };
         btnMain.Click += (o, e) => { if (state == State.Newer) Fetch(); else Search(); };
         btnPage.Click += (o, e) => { try { using (Process.Start(Release.Page)) { } } catch (Win32Exception) { } }; // kein Prozess (null), wenn der Browser schon laeuft
         buttons.Controls.AddRange(new Control[] { btnMain, btnClose, btnPage });
@@ -270,7 +272,7 @@ class UpdateForm : SimsForm
         CancelButton = btnClose; // schliesst damit das Fenster
 
         SimsTheme.Apply(this);
-        if (known != null) Found(known); else Set(State.Searching, "Suche nach Updates …", "");
+        if (known != null) Found(known); else Set(State.Searching, Looking, "");
         Shown += (o, e) => { if (restart != null) Activate(); if (known == null) Search(); };
         FormClosing += (o, e) =>
         {
@@ -278,6 +280,8 @@ class UpdateForm : SimsForm
             if (state == State.Installing && !Installed && e.CloseReason != CloseReason.WindowsShutDown) e.Cancel = true;
         };
     }
+
+    static string Looking { get { return T.S("Searching for updates…", "Suche nach Updates …"); } }
 
     void Set(State s, string title, string info)
     {
@@ -288,10 +292,10 @@ class UpdateForm : SimsForm
         bar.Style = s == State.Loading ? ProgressBarStyle.Blocks : ProgressBarStyle.Marquee;
         bar.Value = 0;
         bar.Visible = s == State.Searching || s == State.Loading || s == State.Installing;
-        btnMain.Text = s == State.Failed ? "Nochmal versuchen" : s == State.Searching || s == State.Current ? "Nochmal suchen" : "Jetzt aktualisieren";
+        btnMain.Text = s == State.Failed ? T.S("Try again", "Nochmal versuchen") : s == State.Searching || s == State.Current ? T.S("Search again", "Nochmal suchen") : T.S("Update now", "Jetzt aktualisieren");
         btnMain.Primary = s == State.Newer;
         btnMain.Enabled = s == State.Newer || s == State.Failed || s == State.Current;
-        btnClose.Text = s == State.Newer ? "Später" : s == State.Loading ? "Abbrechen" : "Schließen";
+        btnClose.Text = s == State.Newer ? T.S("Later", "Später") : s == State.Loading ? T.S("Cancel", "Abbrechen") : T.S("Close", "Schließen");
         btnClose.Enabled = s != State.Installing;
         btnMain.Invalidate(); btnClose.Invalidate();
         // Hat sich das Fenster von selbst geoeffnet, darf eine Eingabetaste, die dem Starter galt, nichts installieren. Und nie ins
@@ -315,14 +319,14 @@ class UpdateForm : SimsForm
     // ---------------------------------------------------------------- suchen
     void Search()
     {
-        Set(State.Searching, "Suche nach Updates …", "Der Starter fragt GitHub nach der neuesten Version.");
+        Set(State.Searching, Looking, T.S("The launcher asks GitHub for the latest version.", "Der Starter fragt GitHub nach der neuesten Version."));
         Background<Release>(Release.Latest, (r, error) =>
         {
             if (r == null)
             {
-                string why = error != null ? Reason(error) : "Die Antwort von GitHub war nicht verwertbar.";
+                string why = error != null ? Reason(error) : UpdateMemory.NoUse;
                 memory.Failed(why);
-                Set(State.Failed, "Die Suche hat nicht geklappt.", why);
+                Set(State.Failed, T.S("The search did not work.", "Die Suche hat nicht geklappt."), why);
                 return;
             }
             memory.Searched(r);
@@ -337,37 +341,41 @@ class UpdateForm : SimsForm
         txtNotes.Text = News(r);
         txtNotes.Select(0, 0); // sonst waere alles markiert
         if (r.IsNewer) Offer(null);
-        else Set(State.Current, "SimsWrap ist aktuell.", "Es gibt keine neuere Version.");
+        else Set(State.Current, T.S("SimsWrap is up to date.", "SimsWrap ist aktuell."), T.S("There is no newer version.", "Es gibt keine neuere Version."));
     }
 
     bool NeedsAdmin { get { return !GameRepair.IsElevated() && !GameCheck.CanWrite(dir); } }
 
     void Offer(string note)
     {
-        Set(State.Newer, "Version " + release.Version + " ist da.", note ?? "Einstellungen und Spielstände bleiben erhalten. " +
-            (restart != null ? "Das Spiel startet danach, auch bei „Später“." : "Danach öffnet sich der Starter neu.") +
-            (NeedsAdmin ? " Weil der Spielordner geschützt ist, fragt Windows nach Administratorrechten." : ""));
+        Set(State.Newer, "Version " + release.Version + T.S(" is available.", " ist da."), note ?? T.S("Your settings and savegames are kept. ", "Einstellungen und Spielstände bleiben erhalten. ") +
+            (restart != null ? T.S("The game starts afterwards, also if you choose \"Later\".", "Das Spiel startet danach, auch bei „Später“.") : T.S("The launcher opens again afterwards.", "Danach öffnet sich der Starter neu.")) +
+            (NeedsAdmin ? T.S(" Windows asks for administrator rights because the game folder is protected.", " Weil der Spielordner geschützt ist, fragt Windows nach Administratorrechten.") : ""));
     }
 
     static string Reason(Exception e)
     {
-        if (e is InvalidDataException) return "Die Daten von GitHub sind beschädigt oder passen nicht zu dieser Version. Es wurde nichts geändert.";
-        if (e is IOException && e.InnerException is SocketException) return "Die Verbindung zu GitHub wurde unterbrochen.";
+        if (e is InvalidDataException) return T.S("The data from GitHub is damaged or does not belong to this version. Nothing was changed.", "Die Daten von GitHub sind beschädigt oder passen nicht zu dieser Version. Es wurde nichts geändert.");
+        if (e is IOException && e.InnerException is SocketException) return T.S("The connection to GitHub was interrupted.", "Die Verbindung zu GitHub wurde unterbrochen.");
         var w = e as WebException;
         if (w == null) return e.Message;
         var r = w.Response as HttpWebResponse;
-        if (r != null && ((int)r.StatusCode == 403 || (int)r.StatusCode == 429)) return "GitHub nimmt von diesem Anschluss gerade keine weiteren Abfragen an. In einer Stunde geht es wieder.";
-        if (r != null) return "GitHub meldet einen Fehler (" + (int)r.StatusCode + ").";
-        if (w.Status == WebExceptionStatus.Timeout) return "GitHub antwortet nicht.";
-        if (w.Status == WebExceptionStatus.TrustFailure || w.Status == WebExceptionStatus.SecureChannelFailure) return "Es ist keine sichere Verbindung zu GitHub möglich. Stimmen Datum und Uhrzeit des PCs?";
-        return "Es gibt keine Verbindung zu GitHub. Ist der PC mit dem Internet verbunden?";
+        if (r != null && ((int)r.StatusCode == 403 || (int)r.StatusCode == 429)) return T.S("GitHub does not accept more requests from this connection right now. It works again in an hour.", "GitHub nimmt von diesem Anschluss gerade keine weiteren Abfragen an. In einer Stunde geht es wieder.");
+        if (r != null) return T.S("GitHub reports an error (", "GitHub meldet einen Fehler (") + (int)r.StatusCode + ").";
+        if (w.Status == WebExceptionStatus.Timeout) return T.S("GitHub does not answer.", "GitHub antwortet nicht.");
+        if (w.Status == WebExceptionStatus.TrustFailure || w.Status == WebExceptionStatus.SecureChannelFailure) return T.S("A secure connection to GitHub is not possible. Are the date and time of this PC correct?", "Es ist keine sichere Verbindung zu GitHub möglich. Stimmen Datum und Uhrzeit des PCs?");
+        return T.S("There is no connection to GitHub. Is this PC connected to the internet?", "Es gibt keine Verbindung zu GitHub. Ist der PC mit dem Internet verbunden?");
     }
 
-    // Die Neuigkeiten aus den Release-Notizen: der Absatz "Neu in …" bis zum Ende seiner Liste, ohne die Zeichen fuer Fettdruck, Links und Bilder
+    static int Heading(string[] lines, string start) { return Array.FindIndex(lines, l => Regex.IsMatch(l, @"^#+\s*" + start + @"\b", RegexOptions.IgnoreCase)); }
+
+    // Die Neuigkeiten aus den Release-Notizen: der Absatz "New in …" bzw. "Neu in …" bis zum Ende seiner Liste, ohne die Zeichen fuer
+    // Fettdruck, Links und Bilder. Fehlt der Absatz in der eigenen Sprache, hilft der andere.
     static string News(Release r)
     {
         var lines = r.Notes.Replace("\r", "").Split('\n');
-        int from = Array.FindIndex(lines, l => Regex.IsMatch(l, @"^#+\s*Neu in\b", RegexOptions.IgnoreCase));
+        int from = Heading(lines, T.S("New in", "Neu in"));
+        if (from < 0) from = Heading(lines, T.S("Neu in", "New in"));
         var part = new List<string>();
         bool list = false;
         foreach (string l in lines.Skip(from + 1))
@@ -385,16 +393,18 @@ class UpdateForm : SimsForm
         t = Regex.Replace(t, @"^#+\s*", "", RegexOptions.Multiline);
         t = Regex.Replace(t, @"\n{3,}", "\n\n").Trim();
         if (t.Length > 6000) t = t.Substring(0, 6000) + " …";
-        return "Neu in Version " + r.Version + ":\r\n\r\n" + (t.Length > 0 ? t.Replace("\n", "\r\n") : "Näheres steht auf der Download-Seite.");
+        return T.S("New in version ", "Neu in Version ") + r.Version + ":\r\n\r\n" + (t.Length > 0 ? t.Replace("\n", "\r\n") : T.S("The download page tells you more.", "Näheres steht auf der Download-Seite."));
     }
 
     // ---------------------------------------------------------------- laden und installieren
+    static string StillRunning { get { return T.S("The Sims is running. Please quit the game first.", "Die Sims läuft gerade. Bitte das Spiel zuerst beenden."); } }
+
     void Fetch()
     {
-        if (GameCheck.IsRunning(dir)) { Offer("Die Sims läuft gerade. Bitte das Spiel zuerst beenden."); return; }
+        if (GameCheck.IsRunning(dir)) { Offer(StillRunning); return; }
         string temp = Path.Combine(userDir, TempPrefix + Guid.NewGuid().ToString("N").Substring(0, 8));
         cancel = false;
-        Set(State.Loading, "Version " + release.Version + " wird geladen …", "");
+        Set(State.Loading, T.S("Downloading version " + release.Version + "…", "Version " + release.Version + " wird geladen …"), "");
         Background<FileStream>(() =>
         {
             FileStream setup = null;
@@ -404,7 +414,7 @@ class UpdateForm : SimsForm
                 return setup = release.Download(temp, n =>
                 {
                     if (cancel) return false;
-                    BeginInvoke((Action)(() => { bar.Value = (int)(n * 1000 / release.Size); lblInfo.Text = (n >> 10) + " von " + (release.Size >> 10) + " KB"; }));
+                    BeginInvoke((Action)(() => { bar.Value = (int)(n * 1000 / release.Size); lblInfo.Text = (n >> 10) + T.S(" of ", " von ") + (release.Size >> 10) + " KB"; }));
                     return true;
                 });
             }
@@ -415,7 +425,7 @@ class UpdateForm : SimsForm
             if (setup != null) { Install(setup, temp); return; }
             string why = Reason(error);
             memory.Failed(why);
-            Set(State.Failed, "Das Update ließ sich nicht laden.", why);
+            Set(State.Failed, T.S("The update could not be downloaded.", "Das Update ließ sich nicht laden."), why);
         });
     }
 
@@ -430,7 +440,8 @@ class UpdateForm : SimsForm
     void Install(FileStream setup, string temp)
     {
         bool admin = NeedsAdmin;
-        Set(State.Installing, "Version " + release.Version + " wird installiert …", admin ? "Windows fragt jetzt nach Administratorrechten." : "Das dauert nur wenige Sekunden.");
+        Set(State.Installing, T.S("Installing version " + release.Version + "…", "Version " + release.Version + " wird installiert …"),
+            admin ? T.S("Windows now asks for administrator rights.", "Windows fragt jetzt nach Administratorrechten.") : T.S("This only takes a few seconds.", "Das dauert nur wenige Sekunden."));
         Background<string>(() =>
         {
             try { return InstallAndStart(setup.Name, admin); }
@@ -440,7 +451,7 @@ class UpdateForm : SimsForm
             if (error == null && why == null) { Installed = true; Close(); return; }
             why = why ?? error.Message;
             memory.Failed(why);
-            Set(State.Failed, "Das Update hat nicht geklappt.", why);
+            Set(State.Failed, T.S("The update did not work.", "Das Update hat nicht geklappt."), why);
         });
     }
 
@@ -448,20 +459,20 @@ class UpdateForm : SimsForm
     string InstallAndStart(string setup, bool admin)
     {
         int code = Run(setup, "/install /quiet /noshortcut /update", admin);
-        if (code == Refused) return "Ohne Administratorrechte lässt sich dieser Spielordner nicht ändern. " + WhatIsLeft();
-        if (code == 3) return "Neue Dateien sind direkt nach dem Kopieren verschwunden, vermutlich durch einen Virenscanner. " + WhatIsLeft();
-        if (code == 4) return "Die Sims läuft gerade. Bitte das Spiel zuerst beenden.";
-        if (code != 0) return "Die Dateien im Spielordner ließen sich nicht ersetzen. " + WhatIsLeft();
-        string why = InstalledVersion() == release.Version ? StartNew() : "falsche Version";
+        if (code == Refused) return T.S("This game folder cannot be changed without administrator rights. ", "Ohne Administratorrechte lässt sich dieser Spielordner nicht ändern. ") + WhatIsLeft();
+        if (code == 3) return T.S("New files disappeared right after copying, probably because of a virus scanner. ", "Neue Dateien sind direkt nach dem Kopieren verschwunden, vermutlich durch einen Virenscanner. ") + WhatIsLeft();
+        if (code == 4) return StillRunning;
+        if (code != 0) return T.S("The files in the game folder could not be replaced. ", "Die Dateien im Spielordner ließen sich nicht ersetzen. ") + WhatIsLeft();
+        string why = InstalledVersion() == release.Version ? StartNew() : T.S("wrong version", "falsche Version");
         if (why == null) return null;
-        if (admin) Invoke((Action)(() => lblInfo.Text = "Die neue Version startet nicht. Für den Weg zurück fragt Windows noch einmal nach Administratorrechten."));
+        if (admin) Invoke((Action)(() => lblInfo.Text = T.S("The new version does not start. To go back, Windows asks for administrator rights once more.", "Die neue Version startet nicht. Für den Weg zurück fragt Windows noch einmal nach Administratorrechten.")));
         Run(setup, "/undo /quiet", admin);
-        return "Version " + release.Version + " startet auf diesem PC nicht (" + why + "). " + WhatIsLeft();
+        return "Version " + release.Version + T.S(" does not start on this PC (", " startet auf diesem PC nicht (") + why + "). " + WhatIsLeft();
     }
 
     string WhatIsLeft()
     {
-        return InstalledVersion() == Release.Own ? "Es bleibt bei Version " + Release.Own + "." : "Bitte das Setup von der Download-Seite ausführen.";
+        return InstalledVersion() == Release.Own ? T.S("You still have version ", "Es bleibt bei Version ") + Release.Own + "." : T.S("Please run the setup from the download page.", "Bitte das Setup von der Download-Seite ausführen.");
     }
 
     // Version des Starters im Spielordner. FileVersionInfo taugt hier nicht: Fuer den Pfad des laufenden Programms liefert Windows
@@ -508,10 +519,10 @@ class UpdateForm : SimsForm
                 for (int n = 0; n < 300; n++)
                 {
                     if (ready.WaitOne(200)) return null;
-                    if (p.HasExited) return ready.WaitOne(0) ? null : "beendet mit Code 0x" + p.ExitCode.ToString("X");
+                    if (p.HasExited) return ready.WaitOne(0) ? null : T.S("ended with code 0x", "beendet mit Code 0x") + p.ExitCode.ToString("X");
                 }
                 try { p.Kill(); p.WaitForExit(5000); } catch (InvalidOperationException) { } catch (Win32Exception) { }
-                return "keine Rückmeldung";
+                return T.S("no response", "keine Rückmeldung");
             }
         }
     }

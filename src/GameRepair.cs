@@ -132,7 +132,7 @@ static class GameRepair
         return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VirtualStore", full.Substring(root.Length).TrimStart('\\'));
     }
 
-    const string BackupPrefix = "Spielstand_";
+    const string BackupPrefix = "Spielstand_"; // the same in both languages: earlier setups recognise the backups by it and keep them
     public static bool IsBackup(string folder) { return Path.GetFileName(folder).StartsWith(BackupPrefix, StringComparison.OrdinalIgnoreCase); }
 
     // Only call this if the savegames are writable and the game is not running. Returns null if there is nothing to tell: nothing was
@@ -161,13 +161,13 @@ static class GameRepair
                     if (File.Exists(target))
                     {
                         if (SameContent(target, e.FullName)) continue;
-                        CopyFile(target, Path.Combine(res.Backup, "Spielordner", name, rel));
+                        CopyFile(target, Path.Combine(res.Backup, T.S("Game folder", "Spielordner"), name, rel));
                     }
                     changed = true;
                     CopyFile(e.FullName, target);
                     if (!SameContent(target, e.FullName)) throw new IOException(target);
                 }
-            string aside = Path.Combine(res.Backup, "Umgeleitet");
+            string aside = Path.Combine(res.Backup, T.S("Redirected", "Umgeleitet"));
             Directory.CreateDirectory(aside);
             Directory.Move(from, Path.Combine(aside, name));
         }

@@ -16,7 +16,37 @@ using System.Drawing.Text;
 using System.Globalization;
 using System.IO;
 using System.Reflection;
+using System.Threading;
 using System.Windows.Forms;
+
+// The two languages of the launcher and the setup: German if Windows is set to German, otherwise English, until the user chooses
+// one with the LanguageSwitch
+static class T
+{
+    static bool german = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "de";
+    public static bool De
+    {
+        get { return german; }
+        set { german = value; CultureInfo.DefaultThreadCurrentUICulture = Thread.CurrentThread.CurrentUICulture = Culture; } // for the messages of .NET
+    }
+    public static CultureInfo Culture { get { return CultureInfo.GetCultureInfo(german ? "de-DE" : "en-US"); } }
+    public static string Code { get { return german ? "de" : "en"; } }
+    public static string S(string en, string de) { return german ? de : en; }
+
+    // The choice is kept with the settings of the launcher
+    public static void Load(string ini)
+    {
+        string[] lines;
+        try { lines = File.ReadAllLines(ini); }
+        catch (IOException) { return; }
+        catch (UnauthorizedAccessException) { return; }
+        foreach (string l in lines)
+        {
+            string s = l.Replace(" ", "").ToLowerInvariant();
+            if (s == "language=de" || s == "language=en") De = s == "language=de";
+        }
+    }
+}
 
 static class SimsTheme
 {
@@ -68,8 +98,6 @@ static class SimsTheme
         fontZoom = Zoom / scaling; // font sizes are in points, Windows enlarges those by itself
     }
     public static int Zoomed(float size) { return (int)Math.Round(size * Zoom); }
-
-    public static bool German { get { return CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "de"; } }
 
     public static GraphicsPath Round(RectangleF r, float radius)
     {
@@ -250,8 +278,23 @@ class SimsForm : Form
     {
         if (SimsTheme.Zoom != 1) Scale(new SizeF(SimsTheme.Zoom, SimsTheme.Zoom));
         base.OnLoad(e);
-        if (!Modal) CenterToScreen();
+        if (!Modal && StartPosition == FormStartPosition.CenterScreen) CenterToScreen();
     }
+
+    // The program runs until its main window is closed. ReplaceBy puts another one in its place, for the change of the language.
+    static ApplicationContext running;
+    public static void Run(SimsForm main) { Application.Run(running = new ApplicationContext(main)); }
+    protected void ReplaceBy(SimsForm next, Control focus)
+    {
+        next.ActiveControl = focus;
+        next.StartPosition = FormStartPosition.Manual;
+        next.Location = Location;
+        running.MainForm = next;
+        next.Show();
+        next.Location = Location; // enlarging moves it, see OnLoad
+        Close();
+    }
+
     protected override void OnPaintBackground(PaintEventArgs e)
     {
         var r = ClientRectangle;
@@ -267,13 +310,28 @@ class SimsForm : Form
 class SimsHeader : Control
 {
     public string Subtitle;
-    public SimsHeader(string title, string subtitle)
+    readonly int width; // at 100 %
+    public SimsHeader(string title, string subtitle, int width)
     {
         SetStyle(ControlStyles.SupportsTransparentBackColor | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.ResizeRedraw, true);
         BackColor = Color.Transparent;
         Text = title; Subtitle = subtitle;
-        Height = 74; Width = 600;
+        this.width = width;
+        Size = new Size(width, 74);
+        Anchor = AnchorStyles.Left | AnchorStyles.Right; // as wide as the window
         Margin = new Padding(3, 0, 3, 10);
+    }
+    // When the window is enlarged, the header is already as wide as the window. Enlarging that would count twice, because
+    // Windows has enlarged the texts in the window before.
+    protected override void ScaleControl(SizeF factor, BoundsSpecified specified)
+    {
+        Width = width;
+        base.ScaleControl(factor, specified);
+    }
+    protected override void OnLayout(LayoutEventArgs e)
+    {
+        base.OnLayout(e);
+        foreach (Control c in Controls) c.Left = Width - c.Width; // the LanguageSwitch
     }
     protected override void OnPaint(PaintEventArgs e)
     {
@@ -290,7 +348,73 @@ class SimsHeader : Control
         }
         using (var f = new Font(SimsTheme.FontFamilyName, 9.5f * 96 / 72, FontStyle.Regular, GraphicsUnit.Pixel))
         using (var b = new SolidBrush(SimsTheme.TextDim)) g.DrawString(Subtitle ?? "", f, b, 70, 44);
-        using (var p = new Pen(Color.FromArgb(90, SimsTheme.PanelBorder), 1)) g.DrawLine(p, 68, h - 2, w - 4, h - 2);
+        using (var p = new Pen(Color.FromArgb(90, SimsTheme.PanelBorder), 1)) g.DrawLine(p, 68, h - 2, w - 2, h - 2);
+    }
+}
+
+// Switch for the language at the top right of the header: both are visible, the current one is highlighted
+class LanguageSwitch : Panel
+{
+    public LanguageSwitch(SimsHeader header, Action changed)
+    {
+        SetStyle(ControlStyles.SupportsTransparentBackColor | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint, true);
+        BackColor = Color.Transparent;
+        SetBounds(0, 6, 164, 30); // the header puts it at the right
+        Controls.Add(new Half("Deutsch", true, changed));
+        Controls.Add(new Half("English", false, changed));
+        header.Controls.Add(this);
+    }
+    public Control Current { get { return Controls[T.De ? 0 : 1]; } }
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+        var r = new RectangleF(1, 1, Width - 3, Height - 3);
+        using (var path = SimsTheme.Round(r, r.Height / 2))
+        {
+            using (var b = new SolidBrush(SimsTheme.Field)) e.Graphics.FillPath(b, path);
+            using (var p = new Pen(SimsTheme.FieldBorder, 1.3f)) e.Graphics.DrawPath(p, path);
+        }
+    }
+
+    class Half : RadioButton
+    {
+        bool hover;
+        public Half(string name, bool german, Action changed)
+        {
+            SetStyle(ControlStyles.SupportsTransparentBackColor | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint, true);
+            BackColor = Color.Transparent;
+            Cursor = Cursors.Hand;
+            Font = SimsTheme.Font(9f);
+            Text = name;
+            SetBounds(german ? 3 : 82, 3, 79, 24);
+            Checked = T.De == german;
+            CheckedChanged += (o, e) =>
+            {
+                if (!Checked) return;
+                T.De = german;
+                BeginInvoke(changed); // later, because the window with this control closes
+            };
+        }
+        protected override void OnMouseEnter(EventArgs e) { hover = true; Invalidate(); base.OnMouseEnter(e); }
+        protected override void OnMouseLeave(EventArgs e) { hover = false; Invalidate(); base.OnMouseLeave(e); }
+        protected override void OnGotFocus(EventArgs e) { Invalidate(); base.OnGotFocus(e); }
+        protected override void OnLostFocus(EventArgs e) { Invalidate(); base.OnLostFocus(e); }
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            InvokePaintBackground(this, e);
+            var g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            if (Checked)
+            {
+                var r = new RectangleF(1, 1, Width - 3, Height - 3);
+                using (var path = SimsTheme.Round(r, r.Height / 2))
+                {
+                    using (var b = new LinearGradientBrush(r, Color.FromArgb(95, 145, 230), Color.FromArgb(28, 62, 150), LinearGradientMode.Vertical)) g.FillPath(b, path);
+                    using (var p = new Pen(Focused ? Color.White : Color.FromArgb(200, 225, 255), 1.4f)) g.DrawPath(p, path);
+                }
+            }
+            TextRenderer.DrawText(g, Text, Font, ClientRectangle, Enabled && (Checked || hover) ? Color.White : SimsTheme.TextDim, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+        }
     }
 }
 
@@ -440,7 +564,6 @@ static class SimsMsg
 {
     public static DialogResult Show(IWin32Window owner, string text, string caption, MessageBoxButtons buttons = MessageBoxButtons.OK, MessageBoxIcon icon = MessageBoxIcon.None)
     {
-        bool de = SimsTheme.German;
         using (var f = new SimsForm())
         {
             f.Text = caption;
@@ -468,11 +591,11 @@ static class SimsMsg
             switch (buttons)
             {
                 case MessageBoxButtons.YesNo:
-                    f.CancelButton = add(de ? "Nein" : "No", DialogResult.No, false);
-                    f.AcceptButton = add(de ? "Ja" : "Yes", DialogResult.Yes, true);
+                    f.CancelButton = add(T.S("No", "Nein"), DialogResult.No, false);
+                    f.AcceptButton = add(T.S("Yes", "Ja"), DialogResult.Yes, true);
                     break;
                 case MessageBoxButtons.OKCancel:
-                    f.CancelButton = add(de ? "Abbrechen" : "Cancel", DialogResult.Cancel, false);
+                    f.CancelButton = add(T.S("Cancel", "Abbrechen"), DialogResult.Cancel, false);
                     f.AcceptButton = add("OK", DialogResult.OK, true);
                     break;
                 default:

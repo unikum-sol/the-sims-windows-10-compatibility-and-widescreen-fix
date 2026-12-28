@@ -15,11 +15,11 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Windows.Forms;
 
-[assembly: System.Reflection.AssemblyTitle("SimsWrap Starter für Die Sims")]
+[assembly: System.Reflection.AssemblyTitle("SimsWrap Starter")]
 [assembly: System.Reflection.AssemblyProduct("the-sims-windows-10-compatibility-and-widescreen-fix")]
 [assembly: System.Reflection.AssemblyCopyright("Copyright (C) 2026 the-sims-windows-10-compatibility-and-widescreen-fix contributors, AGPL-3.0-or-later")]
-[assembly: System.Reflection.AssemblyVersion("1.1.0.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.1.0.0")]
+[assembly: System.Reflection.AssemblyVersion("1.2.0.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.2.0.0")]
 
 static class Native
 {
@@ -85,6 +85,7 @@ class Settings
     public int GameW = 1024, GameH = 768;
     public bool SkipIntro = true, SkipVerify = true, NoSound = false, NoDx6 = false;
     public bool AskAccess = true; // vor dem Start fragen, ob ein geschuetzter Spielordner freigegeben werden soll
+    public string Language = "";  // "de" oder "en", sonst wie Windows
 
     public static Settings Load(string path)
     {
@@ -126,6 +127,7 @@ class Settings
                 case "nosound": s.NoSound = n != 0; break;
                 case "nodx6": s.NoDx6 = n != 0; break;
                 case "askaccess": s.AskAccess = n != 0; break;
+                case "language": s.Language = v.ToLowerInvariant(); break;
             }
         }
         return s;
@@ -134,7 +136,7 @@ class Settings
     public void Save(string path)
     {
         var sb = new StringBuilder();
-        sb.AppendLine("; Einstellungen fuer Die Sims (geschrieben von 'Die Sims Starter')");
+        sb.AppendLine(T.S("; Settings for The Sims (written by 'Die Sims Starter')", "; Einstellungen fuer Die Sims (geschrieben von 'Die Sims Starter')"));
         sb.AppendLine("[Display]");
         sb.AppendLine("Enabled=" + (Enabled ? 1 : 0));
         sb.AppendLine("Mode=" + Mode);
@@ -155,6 +157,8 @@ class Settings
         sb.AppendLine("NoSound=" + (NoSound ? 1 : 0));
         sb.AppendLine("NoDx6=" + (NoDx6 ? 1 : 0));
         sb.AppendLine("AskAccess=" + (AskAccess ? 1 : 0));
+        sb.AppendLine("[Launcher]");
+        sb.AppendLine("Language=" + Language);
         // Von einer CD kopierte Dateien tragen oft noch das Merkmal "Schreibgeschuetzt"
         if (File.Exists(path) && (File.GetAttributes(path) & FileAttributes.ReadOnly) != 0) try { File.SetAttributes(path, FileAttributes.Normal); } catch { }
         File.WriteAllText(path, sb.ToString(), Encoding.ASCII);
@@ -163,7 +167,8 @@ class Settings
 
 partial class StarterForm : SimsForm
 {
-    readonly string dir, userDir, exePath; // userDir: Ersatz fuer einen schreibgeschuetzten Spielordner
+    static readonly string dir = AppDomain.CurrentDomain.BaseDirectory, userDir = GameCheck.UserDir(dir); // userDir: Ersatz fuer einen schreibgeschuetzten Spielordner
+    static readonly string exePath = Path.Combine(dir, "Sims.exe");
     readonly string profilePath; // gesetzt beim Direktstart ueber eine Desktop-Verknuepfung
     Settings s;
 
@@ -172,17 +177,16 @@ partial class StarterForm : SimsForm
     SimsCheckBox chkIntro, chkVerify, chkSound, chkLog, chkDx6;
     Label lblOutput, lblWindow, lblStatus;
     SimsButton btnPlay, btnSave;
+    readonly LanguageSwitch language;
 
-    public StarterForm(string profile = null)
+    // current: Einstellungen aus einem schon offenen Fenster, siehe LanguageChanged
+    public StarterForm(string profile = null, Settings current = null)
     {
-        dir = AppDomain.CurrentDomain.BaseDirectory;
-        userDir = GameCheck.UserDir(dir);
-        exePath = Path.Combine(dir, "Sims.exe");
         if (profile != null) profilePath = Path.IsPathRooted(profile) ? profile : Newest(profile);
-        s = Settings.Load(profilePath ?? Newest("SimsWrap.ini"));
+        s = current ?? Settings.Load(profilePath ?? Newest("SimsWrap.ini"));
         FormClosed += (o, e) => closed = true;
 
-        Text = "SimsWrap – Einstellungen für Die Sims";
+        Text = T.S("SimsWrap – Settings for The Sims", "SimsWrap – Einstellungen für Die Sims");
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
         StartPosition = FormStartPosition.CenterScreen;
@@ -194,76 +198,78 @@ partial class StarterForm : SimsForm
         var root = new TableLayoutPanel { ColumnCount = 1, AutoSize = true, Dock = DockStyle.Fill };
         Controls.Add(root);
 
-        root.Controls.Add(new SimsHeader("SimsWrap", "Starter für Die Sims (2000) unter Windows 10") { Width = 640 });
+        var header = new SimsHeader("SimsWrap", T.S("Launcher for The Sims (2000) on Windows 10", "Starter für Die Sims (2000) unter Windows 10"), 640);
+        root.Controls.Add(header);
+        language = new LanguageSwitch(header, LanguageChanged);
 
         // ---- Anzeige ----
-        var gAnz = Group("Anzeige");
+        var gAnz = Group(T.S("Display", "Anzeige"));
         var t = Grid();
         cbMode = Combo();
-        cbMode.Items.Add(new Item("Vollbild (randlos, auf Monitor skaliert)", "Fullscreen"));
-        cbMode.Items.Add(new Item("Fenster", "Window"));
-        cbMode.Items.Add(new Item("Original-Vollbild (ohne Skalierung, nur 800×600/1024×768)", "Original"));
-        Row(t, "Anzeigemodus:", cbMode);
+        cbMode.Items.Add(new Item(T.S("Fullscreen (borderless, scaled to the monitor)", "Vollbild (randlos, auf Monitor skaliert)"), "Fullscreen"));
+        cbMode.Items.Add(new Item(T.S("Window", "Fenster"), "Window"));
+        cbMode.Items.Add(new Item(T.S("Original fullscreen (no scaling, only 800×600/1024×768)", "Original-Vollbild (ohne Skalierung, nur 800×600/1024×768)"), "Original"));
+        Row(t, T.S("Display mode:", "Anzeigemodus:"), cbMode);
 
         cbMonitor = Combo();
         foreach (var sc in Screen.AllScreens.OrderByDescending(x => x.Primary))
         {
             var cur = CurrentMode(sc.DeviceName);
-            string name = string.Format("{0}  –  {1}×{2}{3}", sc.DeviceName.Replace(@"\\.\", ""), cur.W, cur.H, sc.Primary ? "  (Hauptbildschirm)" : "");
+            string name = string.Format("{0}  –  {1}×{2}{3}", sc.DeviceName.Replace(@"\\.\", ""), cur.W, cur.H, sc.Primary ? T.S("  (main display)", "  (Hauptbildschirm)") : "");
             cbMonitor.Items.Add(new Item(name, sc.DeviceName));
         }
         Row(t, "Monitor:", cbMonitor);
 
         cbOutput = Combo();
-        lblOutput = Row(t, "Bildschirmauflösung:", cbOutput);
+        lblOutput = Row(t, T.S("Screen resolution:", "Bildschirmauflösung:"), cbOutput);
         cbWindow = Combo();
-        lblWindow = Row(t, "Fenstergröße:", cbWindow);
+        lblWindow = Row(t, T.S("Window size:", "Fenstergröße:"), cbWindow);
 
         cbGameRes = Combo();
         foreach (var g in GameResolutions)
             cbGameRes.Items.Add(new Item(string.Format("{0}  –  {1} × {2}{3}", RatioNames[g[2]], g[0], g[1],
-                g[0] == 1024 && g[1] == 768 ? "  (Original, empfohlen)" : g[0] == 800 ? "  (Original)" : "  (Breitbild)"), g[0] + "x" + g[1]));
-        Row(t, "Spielauflösung (intern):", cbGameRes);
+                g[0] == 1024 && g[1] == 768 ? T.S("  (original, recommended)", "  (Original, empfohlen)") : g[0] == 800 ? T.S("  (original)", "  (Original)") : T.S("  (widescreen)", "  (Breitbild)")), g[0] + "x" + g[1]));
+        Row(t, T.S("Game resolution (internal):", "Spielauflösung (intern):"), cbGameRes);
 
         cbScaling = Combo();
-        cbScaling.Items.Add(new Item("Seitenverhältnis beibehalten (schwarze Ränder)", "aspect"));
-        cbScaling.Items.Add(new Item("Auf ganzen Bildschirm strecken", "stretch"));
-        cbScaling.Items.Add(new Item("Ganzzahlig (pixelgenau)", "integer"));
-        Row(t, "Skalierung:", cbScaling);
+        cbScaling.Items.Add(new Item(T.S("Keep the aspect ratio (black borders)", "Seitenverhältnis beibehalten (schwarze Ränder)"), "aspect"));
+        cbScaling.Items.Add(new Item(T.S("Stretch to the whole screen", "Auf ganzen Bildschirm strecken"), "stretch"));
+        cbScaling.Items.Add(new Item(T.S("Integer (pixel perfect)", "Ganzzahlig (pixelgenau)"), "integer"));
+        Row(t, T.S("Scaling:", "Skalierung:"), cbScaling);
 
         cbFilter = Combo();
-        cbFilter.Items.Add(new Item("Weich (geglättet)", "smooth"));
-        cbFilter.Items.Add(new Item("Scharf (Pixel)", "sharp"));
-        Row(t, "Bildfilter:", cbFilter);
+        cbFilter.Items.Add(new Item(T.S("Smooth", "Weich (geglättet)"), "smooth"));
+        cbFilter.Items.Add(new Item(T.S("Sharp (pixels)", "Scharf (Pixel)"), "sharp"));
+        Row(t, T.S("Image filter:", "Bildfilter:"), cbFilter);
 
         cbFps = Combo();
-        cbFps.Items.Add(new Item("Unbegrenzt", 0));
-        foreach (int f in FpsSteps) cbFps.Items.Add(new Item(f + " fps" + (f == 60 ? "  (empfohlen)" : ""), f));
-        Row(t, "Bildrate begrenzen:", cbFps);
+        cbFps.Items.Add(new Item(T.S("Unlimited", "Unbegrenzt"), 0));
+        foreach (int f in FpsSteps) cbFps.Items.Add(new Item(f + " fps" + (f == 60 ? T.S("  (recommended)", "  (empfohlen)") : ""), f));
+        Row(t, T.S("Frame rate limit:", "Bildrate begrenzen:"), cbFps);
         gAnz.Controls.Add(t);
         root.Controls.Add(gAnz);
 
         // ---- Spiel ----
-        var gSp = Group("Spiel");
+        var gSp = Group(T.S("Game", "Spiel"));
         var flow = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoSize = true, Dock = DockStyle.Fill, Padding = new Padding(6, 4, 6, 4) };
-        chkIntro = new SimsCheckBox { Text = "Intro-Video überspringen", AutoSize = true };
-        chkVerify = new SimsCheckBox { Text = "Systemprüfung beim Start überspringen (empfohlen unter Windows 10)", AutoSize = true };
-        chkSound = new SimsCheckBox { Text = "Ohne Ton und Musik starten (nur bei Soundproblemen)", AutoSize = true };
-        chkDx6 = new SimsCheckBox { Text = "DirectX-6-3D abschalten (-nodx6, nur bei Abstürzen; Dächer fehlen dann)", AutoSize = true };
-        chkLog = new SimsCheckBox { Text = "Protokolldatei SimsWrap.log schreiben (zur Fehlersuche)", AutoSize = true };
+        chkIntro = new SimsCheckBox { Text = T.S("Skip the intro video", "Intro-Video überspringen"), AutoSize = true };
+        chkVerify = new SimsCheckBox { Text = T.S("Skip the system check at startup (recommended on Windows 10)", "Systemprüfung beim Start überspringen (empfohlen unter Windows 10)"), AutoSize = true };
+        chkSound = new SimsCheckBox { Text = T.S("Start without sound and music (only if sound causes problems)", "Ohne Ton und Musik starten (nur bei Soundproblemen)"), AutoSize = true };
+        chkDx6 = new SimsCheckBox { Text = T.S("Turn off DirectX 6 3D (-nodx6, only if the game crashes; roofs are missing then)", "DirectX-6-3D abschalten (-nodx6, nur bei Abstürzen; Dächer fehlen dann)"), AutoSize = true };
+        chkLog = new SimsCheckBox { Text = T.S("Write the log file SimsWrap.log (for troubleshooting)", "Protokolldatei SimsWrap.log schreiben (zur Fehlersuche)"), AutoSize = true };
         flow.Controls.AddRange(new Control[] { chkIntro, chkVerify, chkSound, chkDx6, chkLog });
         gSp.Controls.Add(flow);
         root.Controls.Add(gSp);
 
         // ---- Knoepfe ----
         var buttons = new FlowLayoutPanel { FlowDirection = FlowDirection.RightToLeft, AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(0, 10, 0, 0) };
-        btnPlay = new SimsButton { Text = "Spielen", Width = 124, Height = 36, Primary = true };
-        btnSave = new SimsButton { Text = "Speichern", Width = 112, Height = 36 };
-        var btnClose = new SimsButton { Text = "Schließen", Width = 112, Height = 36 };
+        btnPlay = new SimsButton { Text = T.S("Play", "Spielen"), Width = 124, Height = 36, Primary = true };
+        btnSave = new SimsButton { Text = T.S("Save", "Speichern"), Width = 112, Height = 36 };
+        var btnClose = new SimsButton { Text = T.S("Close", "Schließen"), Width = 112, Height = 36 };
         btnPlay.Click += (o, e) => Play();
         btnSave.Click += (o, e) => SaveAndOfferShortcut();
         btnClose.Click += (o, e) => Close();
-        btnMusic = new SimsButton { Text = "Musik holen…", Width = 132, Height = 36, Visible = false }; // nur wenn sie fehlt, siehe LookForMusic
+        btnMusic = new SimsButton { Text = T.S("Get music…", "Musik holen…"), Width = 132, Height = 36, Visible = false }; // nur wenn sie fehlt, siehe LookForMusic
         btnMusic.Click += (o, e) => FetchMusic();
         btnUpdate = new SimsButton { Text = "Updates", Width = 126, Height = 36 };
         btnUpdate.Click += (o, e) => OpenUpdates(null);
@@ -276,7 +282,8 @@ partial class StarterForm : SimsForm
         root.Controls.Add(lblStatus);
         root.Controls.Add(new Label
         {
-            Text = "the-sims-windows-10-compatibility-and-widescreen-fix · freie Software unter der GNU AGPL v3 oder neuer · OHNE JEDE GEWÄHRLEISTUNG\n(free software under the GNU AGPL v3 or later, ABSOLUTELY NO WARRANTY) · Lizenz: SimsWrap_LICENSE.txt\nInoffizielles Fan-Projekt, nicht mit Electronic Arts oder Maxis verbunden.",
+            Text = T.S("the-sims-windows-10-compatibility-and-widescreen-fix · free software under the GNU AGPL v3 or later\nABSOLUTELY NO WARRANTY · License: SimsWrap_LICENSE.txt\nUnofficial fan project, not affiliated with Electronic Arts or Maxis.",
+                       "the-sims-windows-10-compatibility-and-widescreen-fix · freie Software unter der GNU AGPL v3 oder neuer\nOHNE JEDE GEWÄHRLEISTUNG · Lizenz: SimsWrap_LICENSE.txt\nInoffizielles Fan-Projekt, nicht mit Electronic Arts oder Maxis verbunden."),
             AutoSize = true, ForeColor = SimsTheme.TextDim, Font = SimsTheme.Font(7.5f), Margin = new Padding(3, 8, 3, 0)
         });
 
@@ -289,11 +296,11 @@ partial class StarterForm : SimsForm
         SimsTheme.Apply(this);
         ApplyToUi();
 
-        var wrong = GameCheck.WrongFile(exePath, true);
-        if (!File.Exists(exePath)) lblStatus.Text = "Achtung: Sims.exe wurde in diesem Ordner nicht gefunden!";
-        else if (wrong != null) lblStatus.Text = "Achtung: " + wrong.What;
-        else if (!File.Exists(Path.Combine(dir, "ddraw.dll")) || !File.Exists(Path.Combine(dir, "SimsWrap.dll"))) lblStatus.Text = "Achtung: ddraw.dll / SimsWrap.dll fehlen – Skalierung nicht möglich.";
-        else if (GameCheck.HasSafeDisc(exePath)) lblStatus.Text = "Achtung: Diese Sims.exe hat noch den Kopierschutz SafeDisc und startet unter Windows 10 nicht.";
+        var wrong = GameCheck.WrongFile(exePath);
+        if (!File.Exists(exePath)) lblStatus.Text = T.S("Attention: Sims.exe was not found in this folder!", "Achtung: Sims.exe wurde in diesem Ordner nicht gefunden!");
+        else if (wrong != null) lblStatus.Text = T.S("Attention: ", "Achtung: ") + wrong.What;
+        else if (!File.Exists(Path.Combine(dir, "ddraw.dll")) || !File.Exists(Path.Combine(dir, "SimsWrap.dll"))) lblStatus.Text = T.S("Attention: ddraw.dll / SimsWrap.dll are missing, scaling is not possible.", "Achtung: ddraw.dll / SimsWrap.dll fehlen, Skalierung ist nicht möglich.");
+        else if (GameCheck.HasSafeDisc(exePath)) lblStatus.Text = T.S("Attention: This Sims.exe still has the SafeDisc copy protection and does not start on Windows 10.", "Achtung: Diese Sims.exe hat noch den Kopierschutz SafeDisc und startet unter Windows 10 nicht.");
         else lblStatus.Text = Ready;
     }
 
@@ -323,7 +330,7 @@ partial class StarterForm : SimsForm
     static TableLayoutPanel Grid()
     {
         var t = new TableLayoutPanel { ColumnCount = 2, AutoSize = true, Dock = DockStyle.Fill };
-        t.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        t.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 198)); // fest, damit das Fenster in beiden Sprachen gleich breit ist
         t.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         return t;
     }
@@ -378,7 +385,7 @@ partial class StarterForm : SimsForm
         string dev = SelectedMonitor();
         var cur = CurrentMode(dev);
         cbOutput.Items.Clear();
-        cbOutput.Items.Add(new Item(string.Format("Desktop-Auflösung beibehalten ({0}×{1}, empfohlen)", cur.W, cur.H), null));
+        cbOutput.Items.Add(new Item(string.Format(T.S("Keep the desktop resolution ({0}×{1}, recommended)", "Desktop-Auflösung beibehalten ({0}×{1}, empfohlen)"), cur.W, cur.H), null));
         foreach (var m in Modes(dev))
         {
             string r = Ratio(m.W, m.H);
@@ -406,7 +413,7 @@ partial class StarterForm : SimsForm
         var gr = SelectedGameRes();
         double ratio = (double)gr[0] / gr[1];
         string rname = Ratio(gr[0], gr[1]);
-        cbWindow.Items.Add(new Item("Automatisch (größtes passendes " + (rname.Length > 0 ? rname + "-" : "") + "Fenster)", null));
+        cbWindow.Items.Add(new Item(T.S("Automatic (largest " + (rname.Length > 0 ? rname + " " : "") + "window that fits)", "Automatisch (größtes passendes " + (rname.Length > 0 ? rname + "-" : "") + "Fenster)"), null));
         var sizes = new List<int[]> {
             new[] { 800, 600 }, new[] { 1024, 768 }, new[] { 1152, 864 }, new[] { 1280, 960 }, new[] { 1400, 1050 }, new[] { 1440, 1080 }, new[] { 1600, 1200 }, new[] { 1920, 1440 }, new[] { 2048, 1536 }, new[] { 2560, 1920 }, new[] { 2880, 2160 },
             new[] { 1280, 720 }, new[] { 1366, 768 }, new[] { 1600, 900 }, new[] { 1920, 1080 }, new[] { 2560, 1440 }, new[] { 3840, 2160 },
@@ -445,13 +452,13 @@ partial class StarterForm : SimsForm
         if (cbGameRes.SelectedIndex == 0 && !(s.GameW == 1024 && s.GameH == 768))
         {
             // Eigene Aufloesung aus der INI (von Hand eingetragen) in die Liste aufnehmen
-            cbGameRes.Items.Add(new Item(string.Format("Eigene  –  {0} × {1}", s.GameW, s.GameH), s.GameW + "x" + s.GameH));
+            cbGameRes.Items.Add(new Item(string.Format(T.S("Custom", "Eigene") + "  –  {0} × {1}", s.GameW, s.GameH), s.GameW + "x" + s.GameH));
             cbGameRes.SelectedIndex = cbGameRes.Items.Count - 1;
         }
         FillWindowSizes();
         SelectByValue(cbFilter, s.Filter);
         int fps = Math.Max(0, Math.Min(1000, s.MaxFps));
-        if (fps != 0 && Array.IndexOf(FpsSteps, fps) < 0) cbFps.Items.Add(new Item("Eigene  –  " + fps + " fps", fps)); // von Hand in der INI
+        if (fps != 0 && Array.IndexOf(FpsSteps, fps) < 0) cbFps.Items.Add(new Item(T.S("Custom", "Eigene") + "  –  " + fps + " fps", fps)); // von Hand in der INI
         SelectByValue(cbFps, fps);
         chkIntro.Checked = s.SkipIntro; chkVerify.Checked = s.SkipVerify; chkSound.Checked = s.NoSound; chkDx6.Checked = s.NoDx6; chkLog.Checked = s.Log;
         UpdateEnabled();
@@ -467,9 +474,10 @@ partial class StarterForm : SimsForm
         cbScaling.Enabled = cbFilter.Enabled = cbFps.Enabled = wrap;
         var gr = SelectedGameRes();
         if (!wrap && !IsOriginalRes(gr[0], gr[1]) && lblStatus != null)
-            lblStatus.Text = "Hinweis: Breitbild geht nur mit dem Wrapper. Im Original-Vollbild startet das Spiel mit 1024×768.";
-        else if (lblStatus != null && lblStatus.Text.StartsWith("Hinweis: Breitbild")) lblStatus.Text = "";
+            lblStatus.Text = OnlyWithWrapper;
+        else if (lblStatus != null && lblStatus.Text == OnlyWithWrapper) lblStatus.Text = "";
     }
+    static string OnlyWithWrapper { get { return T.S("Note: Widescreen only works with the wrapper. In original fullscreen, the game starts at 1024×768.", "Hinweis: Breitbild geht nur mit dem Wrapper. Im Original-Vollbild startet das Spiel mit 1024×768."); } }
 
     void Collect()
     {
@@ -489,16 +497,11 @@ partial class StarterForm : SimsForm
         s.SkipIntro = chkIntro.Checked; s.SkipVerify = chkVerify.Checked; s.NoSound = chkSound.Checked; s.NoDx6 = chkDx6.Checked; s.Log = chkLog.Checked;
     }
 
-    // Datei aus dem Spielordner oder, falls dort nicht geschrieben werden durfte, die neuere aus dem Benutzerprofil
-    string Newest(string name)
-    {
-        string a = Path.Combine(dir, name), b = Path.Combine(userDir, name);
-        return File.Exists(b) && (!File.Exists(a) || File.GetLastWriteTimeUtc(b) > File.GetLastWriteTimeUtc(a)) ? b : a;
-    }
+    static string Newest(string name) { return GameCheck.Newest(dir, name); }
 
     // Speichert die Einstellungen im Spielordner. Ist er schreibgeschuetzt (z. B. unter "Programme"), im Benutzerprofil.
     // Liefert den Pfad der geschriebenen Datei.
-    string SaveSettings(string name)
+    static string SaveSettings(Settings s, string name)
     {
         string f = Path.Combine(dir, name);
         try { s.Save(f); return f; }
@@ -508,13 +511,30 @@ partial class StarterForm : SimsForm
         s.Save(f);
         return f;
     }
+    static string NotSaved(Exception e) { return T.S("The settings could not be saved:\n", "Einstellungen konnten nicht gespeichert werden:\n") + e.Message; }
+
+    // Die Sprache gilt fuer alle Verknuepfungen gemeinsam, deshalb zaehlt nur die SimsWrap.ini und nicht das Profil
+    public static void UseLanguage() { T.Load(Newest("SimsWrap.ini")); }
+
+    // Das Fenster oeffnet sich in der gewaehlten Sprache neu. Gespeichert wird nur die Sprache, andere Aenderungen nimmt das neue Fenster mit.
+    void LanguageChanged()
+    {
+        Collect();
+        s.Language = T.Code;
+        Exception error = null;
+        try { var saved = Settings.Load(Newest("SimsWrap.ini")); saved.Language = s.Language; SaveSettings(saved, "SimsWrap.ini"); }
+        catch (Exception e) { if (!(e is UnauthorizedAccessException || e is IOException)) throw; error = e; }
+        var next = new StarterForm(null, s);
+        ReplaceBy(next, next.language.Current);
+        if (error != null) SimsMsg.Show(next, NotSaved(error), next.Text, MessageBoxButtons.OK, MessageBoxIcon.Error);
+    }
 
     void Play()
     {
         Collect();
         string ini;
-        try { ini = SaveSettings("SimsWrap.ini"); }
-        catch (Exception e) { SimsMsg.Show(this, "Einstellungen konnten nicht gespeichert werden:\n" + e.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Error); return; }
+        try { ini = SaveSettings(s, "SimsWrap.ini"); }
+        catch (Exception e) { SimsMsg.Show(this, NotSaved(e), Text, MessageBoxButtons.OK, MessageBoxIcon.Error); return; }
         if (LaunchGame(this, ini)) Close();
     }
 
@@ -523,8 +543,8 @@ partial class StarterForm : SimsForm
     {
         if (profilePath == null || !File.Exists(profilePath))
         {
-            SimsMsg.Show(null, "Die Einstellungen dieser Verknüpfung wurden nicht gefunden:\n" + profilePath +
-                "\n\nBitte im Starter auf „Speichern“ klicken und die Verknüpfung neu anlegen.", "SimsWrap", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            SimsMsg.Show(null, T.S("The settings of this shortcut were not found:\n", "Die Einstellungen dieser Verknüpfung wurden nicht gefunden:\n") + profilePath +
+                T.S("\n\nPlease click \"Save\" in the launcher and create the shortcut again.", "\n\nBitte im Starter auf „Speichern“ klicken und die Verknüpfung neu anlegen."), "SimsWrap", MessageBoxButtons.OK, MessageBoxIcon.Error);
             return false;
         }
         return UpdateBeforePlay() || LaunchGame(null, profilePath);
@@ -540,28 +560,28 @@ partial class StarterForm : SimsForm
     void SaveAndOfferShortcut()
     {
         Collect();
-        try { SaveSettings("SimsWrap.ini"); }
-        catch (Exception e) { SimsMsg.Show(this, "Einstellungen konnten nicht gespeichert werden:\n" + e.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Error); return; }
-        lblStatus.Text = "Einstellungen gespeichert.";
+        try { SaveSettings(s, "SimsWrap.ini"); }
+        catch (Exception e) { SimsMsg.Show(this, NotSaved(e), Text, MessageBoxButtons.OK, MessageBoxIcon.Error); return; }
+        lblStatus.Text = T.S("Settings saved.", "Einstellungen gespeichert.");
         var gr = EffectiveGameRes();
         string res = gr[0] + "x" + gr[1];
         string name = "The Sims " + res;
-        if (SimsMsg.Show(this, "Einstellungen gespeichert.\n\nSoll eine Desktop-Verknüpfung „" + name + "“ erstellt werden?\n" +
-                "Sie startet das Spiel sofort mit diesen Einstellungen, ohne dieses Fenster.", Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+        if (SimsMsg.Show(this, T.S("Settings saved.\n\nCreate a desktop shortcut called \"" + name + "\"?\nIt starts the game right away with these settings, without this window.",
+                "Einstellungen gespeichert.\n\nSoll eine Desktop-Verknüpfung „" + name + "“ erstellt werden?\nSie startet das Spiel sofort mit diesen Einstellungen, ohne dieses Fenster."), Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
             return;
         try
         {
             // Eigenes Profil je Verknuepfung: spaeter gespeicherte Einstellungen aendern sie nicht
-            string name2 = "SimsWrap_Profile_" + res + ".ini", saved = SaveSettings(name2);
+            string name2 = "SimsWrap_Profile_" + res + ".ini", saved = SaveSettings(s, name2);
             string profile = Path.GetDirectoryName(saved).Equals(userDir, StringComparison.OrdinalIgnoreCase) ? saved : name2;
             string lnk = Path.Combine(ShellLink.Desktop, name + ".lnk");
             ShellLink.Create(lnk, Application.ExecutablePath, "/play \"" + profile + "\"", dir,
-                (File.Exists(exePath) ? exePath : Application.ExecutablePath) + ",0", "Die Sims mit " + res + " starten (gespeicherte Einstellungen)");
-            lblStatus.Text = "Einstellungen gespeichert, Verknüpfung „" + name + "“ auf dem Desktop angelegt.";
+                (File.Exists(exePath) ? exePath : Application.ExecutablePath) + ",0", T.S("Start The Sims at " + res + " (saved settings)", "Die Sims mit " + res + " starten (gespeicherte Einstellungen)"));
+            lblStatus.Text = T.S("Settings saved, shortcut \"" + name + "\" created on the desktop.", "Einstellungen gespeichert, Verknüpfung „" + name + "“ auf dem Desktop angelegt.");
         }
         catch (Exception e)
         {
-            SimsMsg.Show(this, "Die Verknüpfung konnte nicht angelegt werden:\n" + e.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Error);
+            SimsMsg.Show(this, T.S("The shortcut could not be created:\n", "Die Verknüpfung konnte nicht angelegt werden:\n") + e.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }
 
@@ -582,6 +602,7 @@ partial class StarterForm : SimsForm
         if (!canWrite) try { Directory.CreateDirectory(userDir); } catch (IOException) { }
         logPath = Path.Combine(canWrite ? dir : userDir, "SimsWrap.log");
         Environment.SetEnvironmentVariable("SIMSWRAP_LOG", logPath);
+        Environment.SetEnvironmentVariable("SIMSWRAP_LANGUAGE", T.Code);
         var args = new List<string>();
         // Breitbild: Das Spiel kennt nur 800x600 und 1024x768. Es wird mit -r1024x768 gestartet und die
         // beiden Konstanten 1024/768 werden vor dem Start im Speicher durch die gewuenschte Aufloesung ersetzt.
@@ -604,9 +625,9 @@ partial class StarterForm : SimsForm
             var w = e as System.ComponentModel.Win32Exception;
             if (w != null && w.NativeErrorCode == 740 /*ERROR_ELEVATION_REQUIRED*/) return RestartAsAdmin(owner, ini);
             // In den Texten von Windows steht "%1" fuer den Dateinamen
-            string text = "Spiel konnte nicht gestartet werden:\n" + e.Message.Replace("%1", "Sims.exe");
+            string text = T.S("The game could not be started:\n", "Spiel konnte nicht gestartet werden:\n") + e.Message.Replace("%1", "Sims.exe");
             if (w != null && (w.NativeErrorCode == 193 /*ERROR_BAD_EXE_FORMAT*/ || w.NativeErrorCode == 216 /*ERROR_EXE_MACHINE_TYPE_MISMATCH*/))
-                text += "\n\nVermutlich ist diese Sims.exe beschädigt oder gehört nicht zum Spiel.";
+                text += T.S("\n\nThis Sims.exe is probably damaged or does not belong to the game.", "\n\nVermutlich ist diese Sims.exe beschädigt oder gehört nicht zum Spiel.");
             SimsMsg.Show(owner, text, "SimsWrap", MessageBoxButtons.OK, MessageBoxIcon.Error);
             return false;
         }
@@ -615,7 +636,8 @@ partial class StarterForm : SimsForm
     // Fuer Sims.exe ist "Als Administrator ausfuehren" festgelegt: Das geht nur, wenn auch der Starter so laeuft
     bool RestartAsAdmin(IWin32Window owner, string ini)
     {
-        if (SimsMsg.Show(owner, "Für Sims.exe ist „Als Administrator ausführen“ festgelegt. Das Spiel lässt sich deshalb nur mit Administratorrechten starten.\n\nJetzt mit Administratorrechten starten? Windows fragt dann noch einmal nach.",
+        if (SimsMsg.Show(owner, T.S("Sims.exe is set to \"Run as administrator\". That is why the game can only be started with administrator rights.\n\nStart it with administrator rights now? Windows will then ask once more.",
+                "Für Sims.exe ist „Als Administrator ausführen“ festgelegt. Das Spiel lässt sich deshalb nur mit Administratorrechten starten.\n\nJetzt mit Administratorrechten starten? Windows fragt dann noch einmal nach."),
                 "SimsWrap", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return false;
         try { Process.Start(new ProcessStartInfo(Application.ExecutablePath, "/play \"" + ini + "\"") { Verb = "runas", UseShellExecute = true, WorkingDirectory = dir }); return true; }
         catch (System.ComponentModel.Win32Exception) { return false; } // Rueckfrage von Windows abgelehnt
@@ -817,6 +839,7 @@ static class Program
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
         SimsTheme.FitScreen(800);
+        StarterForm.UseLanguage();
         if (args.Length == 1 && args[0].Equals(StarterForm.OpenFolders, StringComparison.OrdinalIgnoreCase)) return StarterForm.OpenFoldersNow();
         string signal = null; // siehe StarterForm.Updated
         if (args.Length > 1 && args[0].Equals(StarterForm.Updated, StringComparison.OrdinalIgnoreCase)) { signal = args[1]; args = args.Skip(2).ToArray(); }
@@ -832,7 +855,7 @@ static class Program
         }
         var form = new StarterForm();
         if (signal != null) form.Shown += (o, e) => { form.ShowUpdated(); StarterForm.Report(signal); };
-        Application.Run(form);
+        SimsForm.Run(form);
         return 0;
     }
 }

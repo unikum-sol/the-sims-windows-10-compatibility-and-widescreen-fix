@@ -87,7 +87,7 @@ partial class StarterForm
     // ---------------------------------------------------------------- vor dem Start
     bool ReadyToStart(IWin32Window owner)
     {
-        if (!File.Exists(exePath)) { Tell(owner, "Sims.exe nicht gefunden:\n" + exePath, MessageBoxIcon.Error); return false; }
+        if (!File.Exists(exePath)) { Tell(owner, T.S("Sims.exe was not found:\n", "Sims.exe nicht gefunden:\n") + exePath, MessageBoxIcon.Error); return false; }
         return RightFile(owner) && NotRunningYet(owner) && WrapperComplete(owner) && NoCopyProtection(owner);
     }
 
@@ -97,8 +97,8 @@ partial class StarterForm
     // Zum Beispiel ein umbenanntes Archiv: Das lehnt Windows nur mit einer unverstaendlichen Meldung ab
     bool RightFile(IWin32Window owner)
     {
-        var wrong = GameCheck.WrongFile(exePath, true);
-        if (wrong != null) Tell(owner, wrong.What + " So kann Die Sims nicht starten.\n\n" + wrong.Advice, MessageBoxIcon.Error);
+        var wrong = GameCheck.WrongFile(exePath);
+        if (wrong != null) Tell(owner, wrong.What + T.S(" The Sims cannot start like this.\n\n", " So kann Die Sims nicht starten.\n\n") + wrong.Advice, MessageBoxIcon.Error);
         return wrong == null;
     }
 
@@ -114,12 +114,12 @@ partial class StarterForm
                 if (w == IntPtr.Zero) w = NativeWatch.FindWindowOf(p.Id, true);
                 if (w != IntPtr.Zero)
                 {
-                    if (Ask(owner, "Die Sims läuft bereits. Zum laufenden Spiel wechseln?", MessageBoxIcon.Question) == DialogResult.Yes) NativeWatch.ToFront(w);
+                    if (Ask(owner, T.S("The Sims is already running. Switch to the running game?", "Die Sims läuft bereits. Zum laufenden Spiel wechseln?"), MessageBoxIcon.Question) == DialogResult.Yes) NativeWatch.ToFront(w);
                     return false;
                 }
-                if (Ask(owner, "Von einem früheren Start läuft noch ein Spielprozess ohne Fenster.\nSoll er beendet und das Spiel neu gestartet werden?", MessageBoxIcon.Question) != DialogResult.Yes) return false;
+                if (Ask(owner, T.S("A game process without a window is still running from an earlier start.\nEnd it and start the game again?", "Von einem früheren Start läuft noch ein Spielprozess ohne Fenster.\nSoll er beendet und das Spiel neu gestartet werden?"), MessageBoxIcon.Question) != DialogResult.Yes) return false;
                 try { p.Kill(); p.WaitForExit(3000); }
-                catch (Exception e) { Tell(owner, "Der alte Spielprozess konnte nicht beendet werden:\n" + e.Message, MessageBoxIcon.Error); return false; }
+                catch (Exception e) { Tell(owner, T.S("The old game process could not be ended:\n", "Der alte Spielprozess konnte nicht beendet werden:\n") + e.Message, MessageBoxIcon.Error); return false; }
             }
         }
         return true;
@@ -137,14 +137,14 @@ partial class StarterForm
             try { File.ReadAllBytes(f); } catch (Exception e) { blocked = Path.GetFileName(f) + ": " + e.Message; }
         }
         if (!s.Enabled && missing.Contains("ddraw.dll")) return true; // Original-Vollbild ohne Wrapper
-        const string scanner = "Möglicher Grund: Ein Virenscanner hat die Datei gelöscht, gesperrt oder in Quarantäne verschoben. " +
-            "Bitte dort nachsehen und die Datei freigeben. Danach SimsWrap-Setup.exe noch einmal ausführen.";
-        if (missing.Count > 0) { Tell(owner, "SimsWrap ist nicht vollständig, so kann das Spiel nicht starten.\n\nEs fehlt: " + string.Join(", ", missing) + "\n\n" + scanner, MessageBoxIcon.Error); return false; }
-        if (blocked != null) { Tell(owner, "Eine Datei von SimsWrap ist nicht lesbar, so kann das Spiel nicht starten.\n\n" + blocked + "\n\n" + scanner, MessageBoxIcon.Error); return false; }
+        string scanner = T.S("Possible reason: A virus scanner has deleted, locked or quarantined the file. Please look there and release the file. Then run SimsWrap-Setup.exe again.",
+            "Möglicher Grund: Ein Virenscanner hat die Datei gelöscht, gesperrt oder in Quarantäne verschoben. Bitte dort nachsehen und die Datei freigeben. Danach SimsWrap-Setup.exe noch einmal ausführen.");
+        if (missing.Count > 0) { Tell(owner, T.S("SimsWrap is not complete, so the game cannot start.\n\nMissing: ", "SimsWrap ist nicht vollständig, so kann das Spiel nicht starten.\n\nEs fehlt: ") + string.Join(", ", missing) + "\n\n" + scanner, MessageBoxIcon.Error); return false; }
+        if (blocked != null) { Tell(owner, T.S("A file of SimsWrap cannot be read, so the game cannot start.\n\n", "Eine Datei von SimsWrap ist nicht lesbar, so kann das Spiel nicht starten.\n\n") + blocked + "\n\n" + scanner, MessageBoxIcon.Error); return false; }
         if (s.Enabled && !GameCheck.IsOurDdraw(ddraw))
         {
-            Tell(owner, "Die ddraw.dll im Spielordner gehört nicht zu SimsWrap, sondern vermutlich zu einem anderen Programm.\n\n" +
-                "Bitte SimsWrap-Setup.exe noch einmal ausführen. Die vorhandene Datei wird dabei gesichert.", MessageBoxIcon.Error);
+            Tell(owner, T.S("The ddraw.dll in the game folder does not belong to SimsWrap but probably to another program.\n\nPlease run SimsWrap-Setup.exe again. It backs up the existing file.",
+                "Die ddraw.dll im Spielordner gehört nicht zu SimsWrap, sondern vermutlich zu einem anderen Programm.\n\nBitte SimsWrap-Setup.exe noch einmal ausführen. Die vorhandene Datei wird dabei gesichert."), MessageBoxIcon.Error);
             return false;
         }
         return true;
@@ -153,18 +153,18 @@ partial class StarterForm
     bool NoCopyProtection(IWin32Window owner)
     {
         if (!GameCheck.HasSafeDisc(exePath)) return true;
-        return Ask(owner, "Diese Sims.exe hat noch den CD-Kopierschutz SafeDisc. Windows 10 und Windows 11 führen ihn nicht aus. " +
-            "Das Spiel startet damit nicht, auch nicht mit SimsWrap.\n\n" +
-            "Nötig ist eine Sims.exe ohne SafeDisc. Mehr dazu steht in SimsWrap_README.md unter „Installation“, Schritt 1.\n\n" +
-            "Trotzdem versuchen?", MessageBoxIcon.Warning) == DialogResult.Yes;
+        return Ask(owner, T.S("This Sims.exe still has the CD copy protection SafeDisc. Windows 10 and Windows 11 do not run it. The game does not start with it, not even with SimsWrap.\n\n" +
+            "You need a Sims.exe without SafeDisc. SimsWrap_README.md tells you more under \"Installation\", step 1.\n\nTry anyway?",
+            "Diese Sims.exe hat noch den CD-Kopierschutz SafeDisc. Windows 10 und Windows 11 führen ihn nicht aus. Das Spiel startet damit nicht, auch nicht mit SimsWrap.\n\n" +
+            "Nötig ist eine Sims.exe ohne SafeDisc. Mehr dazu steht in SimsWrap_README.md unter „Installation“, Schritt 1.\n\nTrotzdem versuchen?"), MessageBoxIcon.Warning) == DialogResult.Yes;
     }
 
     // ---------------------------------------------------------------- beim Start
     void Busy(bool on)
     {
         if (IsDisposed) return;
-        btnPlay.Enabled = btnSave.Enabled = btnUpdate.Enabled = btnMusic.Enabled = !on;
-        lblStatus.Text = on ? "Das Spiel wird gestartet …" : idle = IdleText();
+        btnPlay.Enabled = btnSave.Enabled = btnUpdate.Enabled = btnMusic.Enabled = language.Enabled = !on;
+        lblStatus.Text = on ? T.S("Starting the game…", "Das Spiel wird gestartet …") : idle = IdleText();
         Refresh();
     }
 
@@ -186,8 +186,9 @@ partial class StarterForm
                     uint code = game.ExitCode();
                     if (shownAt >= 0 && !IsCrash(code)) return true;
                     if (owner != null && !IsDisposed) Show();
-                    if (ownMessage != null && !IsCrash(code)) { statusAfter = "Das Spiel hat sich mit einer Meldung beendet: " + ownMessage; return false; }
-                    StartFailed(owner, game, "Die Sims hat sich nach " + (clock.ElapsedMilliseconds / 1000.0).ToString("0.0") + " Sekunden wieder beendet.", code, ownMessage);
+                    if (ownMessage != null && !IsCrash(code)) { statusAfter = T.S("The game quit with a message: ", "Das Spiel hat sich mit einer Meldung beendet: ") + ownMessage; return false; }
+                    string sec = (clock.ElapsedMilliseconds / 1000.0).ToString("0.0", T.Culture);
+                    StartFailed(owner, game, T.S("The Sims quit again after " + sec + " seconds.", "Die Sims hat sich nach " + sec + " Sekunden wieder beendet."), code, ownMessage);
                     return false;
                 }
                 Application.DoEvents();
@@ -218,10 +219,11 @@ partial class StarterForm
                     continue;
                 }
                 if (clock.ElapsedMilliseconds < askAt) continue;
-                if (Ask(owner, "Das Spiel wurde gestartet, zeigt aber noch kein Fenster.\n\nWeiter warten? Bei „Nein“ wird das Spiel beendet und ein Fehlerbericht geschrieben.", MessageBoxIcon.Question) == DialogResult.Yes
+                if (Ask(owner, T.S("The game has been started, but it does not show a window yet.\n\nKeep waiting? If you choose \"No\", the game is ended and an error report is written.", "Das Spiel wurde gestartet, zeigt aber noch kein Fenster.\n\nWeiter warten? Bei „Nein“ wird das Spiel beendet und ein Fehlerbericht geschrieben."), MessageBoxIcon.Question) == DialogResult.Yes
                     || NativeWatch.FindWindowOf(game.Pid, false) != IntPtr.Zero) { askAt = clock.ElapsedMilliseconds + AskAfterMs; continue; }
                 game.Kill();
-                StartFailed(owner, game, "Die Sims hat nach " + clock.ElapsedMilliseconds / 1000 + " Sekunden kein Fenster gezeigt und wurde beendet.", null, null);
+                long waited = clock.ElapsedMilliseconds / 1000;
+                StartFailed(owner, game, T.S("The Sims did not show a window within " + waited + " seconds and was ended.", "Die Sims hat nach " + waited + " Sekunden kein Fenster gezeigt und wurde beendet."), null, null);
                 return false;
             }
         }
@@ -237,33 +239,34 @@ partial class StarterForm
     string Cause(RunningGame g, uint? code)
     {
         bool loaded = FreshLog(g), known = s.Log && s.Enabled; // ohne Protokoll ist nicht bekannt, ob SimsWrap geladen wurde
-        if (code == null) return "unbekannt. Einzelheiten stehen im Fehlerbericht.";
+        if (code == null) return T.S("unknown. The error report has the details.", "unbekannt. Einzelheiten stehen im Fehlerbericht.");
         switch (code.Value)
         {
-            case 0xE0434352: return loaded || !known ? "ein Fehler in SimsWrap. Einzelheiten stehen im Fehlerbericht." : "SimsWrap.dll konnte nicht geladen werden. Oft blockiert ein Virenscanner die Datei.";
-            case 0xC0000135: return "Eine DLL-Datei fehlt. Windows nennt sie in seiner eigenen Meldung.";
-            case 0xC000007B: return "Eine DLL-Datei im Spielordner ist beschädigt oder gehört nicht zum Spiel.";
-            case 0xC0000138: case 0xC0000139: return "Eine DLL-Datei im Spielordner passt nicht zu dieser Spielversion.";
-            case 0xC0000142: return "Eine DLL-Datei des Spiels ließ sich nicht starten.";
-            case 0xC0000022: return "Windows oder ein Virenscanner hat den Zugriff verweigert.";
+            case 0xE0434352: return loaded || !known ? T.S("an error in SimsWrap. The error report has the details.", "ein Fehler in SimsWrap. Einzelheiten stehen im Fehlerbericht.")
+                : T.S("SimsWrap.dll could not be loaded. Often a virus scanner blocks the file.", "SimsWrap.dll konnte nicht geladen werden. Oft blockiert ein Virenscanner die Datei.");
+            case 0xC0000135: return T.S("A DLL file is missing. Windows names it in its own message.", "Eine DLL-Datei fehlt. Windows nennt sie in seiner eigenen Meldung.");
+            case 0xC000007B: return T.S("A DLL file in the game folder is damaged or does not belong to the game.", "Eine DLL-Datei im Spielordner ist beschädigt oder gehört nicht zum Spiel.");
+            case 0xC0000138: case 0xC0000139: return T.S("A DLL file in the game folder does not match this version of the game.", "Eine DLL-Datei im Spielordner passt nicht zu dieser Spielversion.");
+            case 0xC0000142: return T.S("A DLL file of the game could not be started.", "Eine DLL-Datei des Spiels ließ sich nicht starten.");
+            case 0xC0000022: return T.S("Windows or a virus scanner denied access.", "Windows oder ein Virenscanner hat den Zugriff verweigert.");
         }
-        string early = known && !loaded ? ", noch bevor SimsWrap geladen wurde" : "";
-        if (IsCrash(code.Value)) return "Das Spiel ist abgestürzt" + early + ". Das kann an fehlenden oder beschädigten Spieldateien liegen.";
-        return "Das Spiel hat sich selbst beendet" + early + ". Das passiert zum Beispiel, wenn Spieldateien fehlen oder die Sims.exe einen Kopierschutz hat.";
+        string early = known && !loaded ? T.S(" before SimsWrap was loaded", ", noch bevor SimsWrap geladen wurde") : "";
+        if (IsCrash(code.Value)) return T.S("The game crashed" + early + ". Missing or damaged game files can be the reason.", "Das Spiel ist abgestürzt" + early + ". Das kann an fehlenden oder beschädigten Spieldateien liegen.");
+        return T.S("The game quit by itself" + early + ". This happens, for example, if game files are missing or if Sims.exe has a copy protection.", "Das Spiel hat sich selbst beendet" + early + ". Das passiert zum Beispiel, wenn Spieldateien fehlen oder die Sims.exe einen Kopierschutz hat.");
     }
 
     void StartFailed(IWin32Window owner, RunningGame g, string what, uint? code, string ownMessage)
     {
-        statusAfter = "Der letzte Start ist fehlgeschlagen.";
+        statusAfter = T.S("The last start failed.", "Der letzte Start ist fehlgeschlagen.");
         string cause = Cause(g, code);
         string file = null, problem = null;
         try { file = WriteReport(g, what, cause, code, ownMessage); } catch (Exception e) { problem = e.Message; }
-        string text = what + "\n\nWahrscheinliche Ursache: " + cause + (code > 0 ? "\nFehlercode: 0x" + code.Value.ToString("X8") : "");
-        if (file == null) { Tell(owner, text + "\n\nEin Fehlerbericht konnte nicht geschrieben werden: " + problem, MessageBoxIcon.Error); return; }
-        if (Ask(owner, text + "\n\nEin Fehlerbericht wurde gespeichert:\n" + file + "\n\nJetzt öffnen? Er wird nicht automatisch verschickt.", MessageBoxIcon.Error) == DialogResult.Yes)
+        string text = what + T.S("\n\nLikely cause: ", "\n\nWahrscheinliche Ursache: ") + cause + (code > 0 ? T.S("\nError code: 0x", "\nFehlercode: 0x") + code.Value.ToString("X8") : "");
+        if (file == null) { Tell(owner, text + T.S("\n\nAn error report could not be written: ", "\n\nEin Fehlerbericht konnte nicht geschrieben werden: ") + problem, MessageBoxIcon.Error); return; }
+        if (Ask(owner, text + T.S("\n\nAn error report was saved:\n" + file + "\n\nOpen it now? It is not sent automatically.", "\n\nEin Fehlerbericht wurde gespeichert:\n" + file + "\n\nJetzt öffnen? Er wird nicht automatisch verschickt."), MessageBoxIcon.Error) == DialogResult.Yes)
         {
             try { Process.Start(new ProcessStartInfo("notepad.exe", "\"" + file + "\"") { UseShellExecute = true }); }
-            catch (Exception e) { Tell(owner, "Der Fehlerbericht konnte nicht geöffnet werden:\n" + e.Message, MessageBoxIcon.Error); }
+            catch (Exception e) { Tell(owner, T.S("The error report could not be opened:\n", "Der Fehlerbericht konnte nicht geöffnet werden:\n") + e.Message, MessageBoxIcon.Error); }
         }
     }
 
@@ -271,49 +274,50 @@ partial class StarterForm
     string WriteReport(RunningGame g, string what, string cause, uint? code, string ownMessage)
     {
         var sb = new StringBuilder();
-        Action<string, Func<string>> add = (name, f) => { string v; try { v = f(); } catch (Exception e) { v = "(nicht lesbar: " + e.Message + ")"; } sb.AppendLine(name.PadRight(22) + v); };
+        Action<string, Func<string>> add = (name, f) => { string v; try { v = f(); } catch (Exception e) { v = Unreadable(e); } sb.AppendLine(name.PadRight(22) + v); };
         Action<string> head = t => { sb.AppendLine(); sb.AppendLine(t); sb.AppendLine(new string('-', t.Length)); };
-        sb.AppendLine("SimsWrap Fehlerbericht"); sb.AppendLine("======================");
-        add("Zeit:", () => g.Started.ToString("yyyy-MM-dd HH:mm:ss"));
+        string title = T.S("SimsWrap error report", "SimsWrap Fehlerbericht");
+        sb.AppendLine(title); sb.AppendLine(new string('=', title.Length));
+        add(T.S("Time:", "Zeit:"), () => g.Started.ToString("yyyy-MM-dd HH:mm:ss"));
         add("SimsWrap:", () => Application.ProductVersion);
         add("Windows:", WindowsVersion);
         add(".NET Framework:", () => Convert.ToString(Reg(RegistryHive.LocalMachine, @"SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Full", "Release")));
-        add("Ergebnis:", () => what);
-        if (code != null) add("Fehlercode:", () => "0x" + code.Value.ToString("X8"));
-        add("Vermutung:", () => cause);
-        if (ownMessage != null) add("Meldung des Spiels:", () => ownMessage.Replace("\r", "").Replace("\n", " "));
+        add(T.S("Result:", "Ergebnis:"), () => what);
+        if (code != null) add(T.S("Error code:", "Fehlercode:"), () => "0x" + code.Value.ToString("X8"));
+        add(T.S("Likely cause:", "Vermutung:"), () => cause);
+        if (ownMessage != null) add(T.S("Message of the game:", "Meldung des Spiels:"), () => ownMessage.Replace("\r", "").Replace("\n", " "));
 
-        head("Spielordner");
-        add("Ordner:", () => dir);
-        add("Beschreibbar:", () => GameCheck.CanWrite(dir) ? "ja" : "nein, Einstellungen und Protokoll liegen in " + userDir);
+        head(T.S("Game folder", "Spielordner"));
+        add(T.S("Folder:", "Ordner:"), () => dir);
+        add(T.S("Writable:", "Beschreibbar:"), () => GameCheck.CanWrite(dir) ? T.S("yes", "ja") : T.S("no, settings and log are in ", "nein, Einstellungen und Protokoll liegen in ") + userDir);
         foreach (string n in new[] { "Sims.exe", "ddraw.dll", "SimsWrap.dll" }) { string f = n; add(f + ":", () => FileLine(f)); }
-        add("Weitere DLLs:", () => string.Join(", ", Directory.GetFiles(dir, "*.dll").Select(Path.GetFileName).Where(f => !new[] { "ddraw.dll", "simswrap.dll" }.Contains(f.ToLowerInvariant()))));
-        add("Speichern möglich:", () => GameRepair.CanSave(dir) ? "ja" : "NEIN, UserData ist schreibgeschützt");
-        add("Ton:", () => (GameRepair.SoundStaysOn(dir) ? "an" : "AUS, weil das Spiel keine Musik findet") + (GameRepair.HasSounds(dir) ? "" : ", SoundData FEHLT"));
-        add("Datenordner:", () => string.Join(", ", new[] { "GameData", "UserData", "UIGraphics", "SoundData", "Music" }.Select(f => f + (Directory.Exists(Path.Combine(dir, f)) ? "" : " FEHLT"))));
+        add(T.S("Other DLLs:", "Weitere DLLs:"), () => string.Join(", ", Directory.GetFiles(dir, "*.dll").Select(Path.GetFileName).Where(f => !new[] { "ddraw.dll", "simswrap.dll" }.Contains(f.ToLowerInvariant()))));
+        add(T.S("Saving possible:", "Speichern möglich:"), () => GameRepair.CanSave(dir) ? T.S("yes", "ja") : T.S("NO, UserData is write protected", "NEIN, UserData ist schreibgeschützt"));
+        add(T.S("Sound:", "Ton:"), () => (GameRepair.SoundStaysOn(dir) ? T.S("on", "an") : T.S("OFF, because the game finds no music", "AUS, weil das Spiel keine Musik findet")) + (GameRepair.HasSounds(dir) ? "" : ", SoundData " + T.S("MISSING", "FEHLT")));
+        add(T.S("Data folders:", "Datenordner:"), () => string.Join(", ", new[] { "GameData", "UserData", "UIGraphics", "SoundData", "Music" }.Select(f => f + (Directory.Exists(Path.Combine(dir, f)) ? "" : T.S(" MISSING", " FEHLT")))));
 
         head("Start");
-        add("Optionen:", () => g.Args);
-        add("Einstellungen:", () => string.Format("Wrapper={0} Modus={1} Monitor={2} Ausgabe={3}x{4} Fenster={5}x{6} Spiel={7}x{8}", s.Enabled ? "an" : "aus", s.Mode, s.Monitor, s.OutputW, s.OutputH, s.WindowW, s.WindowH, s.GameW, s.GameH));
-        add("Bildschirme:", () => string.Join(", ", Screen.AllScreens.Select(x => x.DeviceName.Replace(@"\\.\", "") + " " + x.Bounds.Width + "x" + x.Bounds.Height + (x.Primary ? " (Haupt)" : ""))));
+        add(T.S("Options:", "Optionen:"), () => g.Args);
+        add(T.S("Settings:", "Einstellungen:"), () => string.Format(T.S("Wrapper={0} Mode={1} Monitor={2} Output={3}x{4} Window={5}x{6} Game={7}x{8}", "Wrapper={0} Modus={1} Monitor={2} Ausgabe={3}x{4} Fenster={5}x{6} Spiel={7}x{8}"), s.Enabled ? T.S("on", "an") : T.S("off", "aus"), s.Mode, s.Monitor, s.OutputW, s.OutputH, s.WindowW, s.WindowH, s.GameW, s.GameH));
+        add(T.S("Displays:", "Bildschirme:"), () => string.Join(", ", Screen.AllScreens.Select(x => x.DeviceName.Replace(@"\\.\", "") + " " + x.Bounds.Width + "x" + x.Bounds.Height + (x.Primary ? T.S(" (main)", " (Haupt)") : ""))));
         foreach (var h in new[] { RegistryHive.CurrentUser, RegistryHive.LocalMachine })
         {
             var hive = h;
             object v = null; try { v = Reg(hive, @"Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Layers", exePath); } catch { }
-            if (v != null) add("Kompatibilität:", () => v + (hive == RegistryHive.LocalMachine ? "  (für alle Benutzer)" : ""));
+            if (v != null) add(T.S("Compatibility:", "Kompatibilität:"), () => v + (hive == RegistryHive.LocalMachine ? T.S("  (for all users)", "  (für alle Benutzer)") : ""));
         }
 
-        head("Windows-Ereignisanzeige");
-        sb.AppendLine(code != null && IsCrash(code.Value) ? WindowsEvents(g.Started) : "(nicht abgefragt)");
+        head(T.S("Windows event log", "Windows-Ereignisanzeige"));
+        sb.AppendLine(code != null && IsCrash(code.Value) ? WindowsEvents(g.Started) : T.S("(not queried)", "(nicht abgefragt)"));
 
         head("SimsWrap.log");
-        try { sb.AppendLine(FreshLog(g) ? LogExcerpt() : "(Bei diesem Start wurde kein Protokoll geschrieben.)"); }
-        catch (Exception e) { sb.AppendLine("(nicht lesbar: " + e.Message + ")"); }
+        try { sb.AppendLine(FreshLog(g) ? LogExcerpt() : T.S("(No log was written during this start.)", "(Bei diesem Start wurde kein Protokoll geschrieben.)")); }
+        catch (Exception e) { sb.AppendLine(Unreadable(e)); }
 
         // Der Windows-Benutzername steht nur in Pfaden: durch einen Platzhalter ersetzen
         string profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         string text = profile.Length > 3 ? System.Text.RegularExpressions.Regex.Replace(sb.ToString(), System.Text.RegularExpressions.Regex.Escape(profile), "%USERPROFILE%", System.Text.RegularExpressions.RegexOptions.IgnoreCase) : sb.ToString();
-        const string name2 = "SimsWrap_Fehlerbericht.txt";
+        string name2 = T.S("SimsWrap_error_report.txt", "SimsWrap_Fehlerbericht.txt"); // beide kennt auch das Setup, zum Deinstallieren
         foreach (string folder in new[] { dir, userDir })
         {
             string f = Path.Combine(folder, name2);
@@ -323,20 +327,22 @@ partial class StarterForm
         return null;
     }
 
+    static string Unreadable(Exception e) { return T.S("(not readable: ", "(nicht lesbar: ") + e.Message + ")"; }
+
     string FileLine(string name)
     {
         string f = Path.Combine(dir, name);
-        if (!File.Exists(f)) return "FEHLT";
+        if (!File.Exists(f)) return T.S("MISSING", "FEHLT");
         var fi = new FileInfo(f);
         string hash; using (var sha = System.Security.Cryptography.SHA256.Create()) using (var st = File.OpenRead(f)) hash = BitConverter.ToString(sha.ComputeHash(st)).Replace("-", "").Substring(0, 16);
-        string line = fi.Length + " Bytes, " + fi.LastWriteTime.ToString("yyyy-MM-dd") + ", SHA-256 " + hash + "…";
+        string line = fi.Length + T.S(" bytes, ", " Bytes, ") + fi.LastWriteTime.ToString("yyyy-MM-dd") + ", SHA-256 " + hash + "…";
         if (name == "Sims.exe")
         {
             var i = GameCheck.Inspect(f);
-            line += ", SafeDisc: " + (i.SafeDisc ? "JA" : "nein") + ", Abschnitte: " + string.Join(" ", i.Sections) + " (Einsprung in " + i.EntrySection + ")";
+            line += ", SafeDisc: " + (i.SafeDisc ? T.S("YES", "JA") : T.S("no", "nein")) + T.S(", sections: ", ", Abschnitte: ") + string.Join(" ", i.Sections) + T.S(" (entry in ", " (Einsprung in ") + i.EntrySection + ")";
         }
-        else if (name == "ddraw.dll") line += GameCheck.IsOurDdraw(f) ? ", von SimsWrap" : ", NICHT von SimsWrap";
-        else if (name == "SimsWrap.dll") line += ", Version " + FileVersionInfo.GetVersionInfo(f).FileVersion;
+        else if (name == "ddraw.dll") line += GameCheck.IsOurDdraw(f) ? T.S(", from SimsWrap", ", von SimsWrap") : T.S(", NOT from SimsWrap", ", NICHT von SimsWrap");
+        else if (name == "SimsWrap.dll") line += T.S(", version ", ", Version ") + FileVersionInfo.GetVersionInfo(f).FileVersion;
         return line;
     }
 
@@ -352,7 +358,7 @@ partial class StarterForm
         string build = Convert.ToString(Reg(RegistryHive.LocalMachine, k, "CurrentBuild"));
         string name = Convert.ToString(Reg(RegistryHive.LocalMachine, k, "ProductName"));
         int n; if (int.TryParse(build, out n) && n >= 22000) name = name.Replace("Windows 10", "Windows 11"); // dort steht auch bei Windows 11 noch "10"
-        return name + " " + Reg(RegistryHive.LocalMachine, k, "DisplayVersion") + ", Build " + build + "." + Reg(RegistryHive.LocalMachine, k, "UBR") + (Environment.Is64BitOperatingSystem ? ", 64 Bit" : ", 32 Bit");
+        return name + " " + Reg(RegistryHive.LocalMachine, k, "DisplayVersion") + ", Build " + build + "." + Reg(RegistryHive.LocalMachine, k, "UBR") + (Environment.Is64BitOperatingSystem ? T.S(", 64-bit", ", 64 Bit") : T.S(", 32-bit", ", 32 Bit"));
     }
 
     // Windows traegt Abstuerze mit Modul bzw. .NET-Fehlertext ein, oft erst ein bis zwei Sekunden spaeter
@@ -377,8 +383,8 @@ partial class StarterForm
                     }
                 }
             }
-            catch (Exception e) { return "(nicht lesbar: " + e.Message + ")"; }
-            if (res.Count > 0 || attempt >= 5) return res.Count > 0 ? string.Join(Environment.NewLine, res) : "(keine Einträge zu Sims.exe)";
+            catch (Exception e) { return Unreadable(e); }
+            if (res.Count > 0 || attempt >= 5) return res.Count > 0 ? string.Join(Environment.NewLine, res) : T.S("(no entries about Sims.exe)", "(keine Einträge zu Sims.exe)");
             Thread.Sleep(500);
         }
     }
@@ -388,7 +394,7 @@ partial class StarterForm
     {
         var lines = new List<string>();
         using (var r = new StreamReader(new FileStream(logPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))) { string l; while ((l = r.ReadLine()) != null) lines.Add(l); }
-        if (lines.Count > 220) { int cut = lines.Count - 200; lines.RemoveRange(60, cut); lines.Insert(60, "[… " + cut + " Zeilen ausgelassen …]"); }
+        if (lines.Count > 220) { int cut = lines.Count - 200; lines.RemoveRange(60, cut); lines.Insert(60, T.S("[… " + cut + " lines left out …]", "[… " + cut + " Zeilen ausgelassen …]")); }
         return string.Join(Environment.NewLine, lines);
     }
 }

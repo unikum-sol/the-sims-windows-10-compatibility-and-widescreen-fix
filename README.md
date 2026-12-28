@@ -43,6 +43,10 @@ All pictures were taken with this fix on Windows 10. The launcher and the setup 
 
 <img src="docs/screenshots/launcher-shortcut.png" alt="Question about the desktop shortcut" width="430">
 
+When there is a new version, the launcher shows what has changed (example):
+
+<img src="docs/screenshots/launcher-update.png" alt="Window that offers an update" width="430">
+
 <sub>Game screenshots: The Sims © Electronic Arts Inc. They are shown only to illustrate what this fix does.</sub>
 
 ## What it does
@@ -57,7 +61,9 @@ All pictures were taken with this fix on Windows 10. The launcher and the setup 
   - scaling, image filter and frame rate limit;
   - the internal game resolution.
 
-  Before it starts the game, the launcher checks the files in the game folder. It then stays open until the game window appears. If the game does not start, it names the likely cause and writes an error report (see [Troubleshooting](#troubleshooting)).
+  Before it starts the game, the launcher checks the files in the game folder. It also makes sure that the game can save and that its sound stays on. It then stays open until the game window appears. If the game does not start, it names the likely cause and writes an error report (see [Troubleshooting](#troubleshooting)).
+
+  It also finds new versions of this fix and installs them when you click (see [Updates](#updates)).
 
   When you click **Save**, the launcher offers to create a desktop shortcut named after the resolution, for example **The Sims 1920x1080**. It starts the game straight away with exactly these settings, without opening the launcher. Each shortcut keeps its own settings (`SimsWrap_Profile_<resolution>.ini`), so later changes in the launcher do not affect it.
 - **Widescreen:** The game only knows 800×600 and 1024×768. The launcher offers 16:9 (1280×720 to 1920×1080), 16:10 (1280×800 to 1920×1200) and 21:9 (1720×720, 1920×800, 2048×864).
@@ -84,17 +90,37 @@ All pictures were taken with this fix on Windows 10. The launcher and the setup 
 4. Click **Install**. Setup:
    - copies `ddraw.dll`, `SimsWrap.dll`, `Die Sims Starter.exe`, this guide and the licence;
    - backs up a different `ddraw.dll` that is already there;
+   - in a protected folder, for example under `C:\Program Files`, makes `UserData` (the savegames) and `Music` writable for the users of this PC so that the game can save. Everything else stays protected;
+   - adds an empty file `Music\sims.wve` if the music is missing, because the game would otherwise switch off all sound;
    - creates a desktop shortcut if you want one.
 5. Always start the game with **Die Sims Starter.exe** or the desktop shortcut.
 
-**Update:** run the new Setup and click **Install** again. Your settings are kept.
+**Update:** the launcher tells you when there is a new version (see [Updates](#updates)). Your settings are kept.
 
-**Uninstall:** run Setup, choose the game folder and click **Uninstall**. A previously backed-up `ddraw.dll` is restored. The launcher's desktop shortcuts and their settings files are removed as well.
+**Uninstall:** run Setup, choose the game folder and click **Uninstall**. A previously backed-up `ddraw.dll` is restored. The launcher's desktop shortcuts and their settings files are removed as well. `UserData` and `Music` stay writable, and copied music and backups of savegames are kept.
 
 **Command line (optional):** `SimsWrap-Setup.exe /dir "C:\Games\The Sims" /install /quiet`
 (also `/uninstall` and `/noshortcut`).
 
-If the game folder needs administrator rights, for example under `C:\Program Files`, Setup offers to restart as administrator. The launcher does not need administrator rights: it then keeps its settings in `%LOCALAPPDATA%\SimsWrap`.
+If the game folder needs administrator rights, for example under `C:\Program Files`, Setup offers to restart as administrator. The launcher does not need administrator rights: it then keeps its settings in `%LOCALAPPDATA%\SimsWrap`. It only asks for them if `UserData` or `Music` still have to be made writable, or to install an update.
+
+## Updates
+
+Since version 1.1.0, the launcher finds new versions by itself:
+
+- Once a week, when it starts, it asks GitHub for the latest release. If there is a new version, a window shows what has changed.
+- Nothing is installed until you click **Jetzt aktualisieren** (update now). With **Später** (later) everything stays as it is, and a green button in the launcher reminds you.
+- The update takes a few seconds. After that the launcher opens again. Your settings and savegames are kept.
+- The button **Updates** in the launcher searches right away. There you can also choose how often it searches: at every start, daily, weekly, monthly or never.
+- If you start the game with a desktop shortcut, the search runs in the background. The launcher then shows a new version once, before the next start of the game.
+
+The game must be closed during an update. If the game folder is protected, Windows asks for administrator rights.
+
+**What is checked:** the launcher only downloads the Setup of this project from GitHub and compares its SHA-256 checksum with the one that GitHub states. If they do not match, nothing is changed. If the new version does not start, the launcher puts the old one back.
+
+**What is sent:** only the request to GitHub, with the name and version of the program (`SimsWrap/1.1.0`). As with every website, GitHub sees your IP address.
+
+**By hand:** download the new Setup from the [latest release](https://github.com/unikum-sol/the-sims-windows-10-compatibility-and-widescreen-fix/releases/latest), run it and click **Install**. Versions before 1.1.0 cannot search for updates, so this is the way from there to a newer version.
 
 ## Building
 
@@ -127,6 +153,16 @@ The results are placed in `bin\`. `SimsWrap-Setup.exe` already contains all othe
 - `Sims.exe` is not the game at all, for example a renamed archive, an old 16-bit program or an incomplete copy. Windows then reports an unsupported 16-bit application or an incompatible version. Launcher and Setup point this out as well.
 - `SimsWrap.dll` or `ddraw.dll` is missing or locked, for example by a virus scanner. Release the file there and run Setup again.
 - Files of the game are missing, or the game has crashed.
+
+**No sound at all, not even effects and voices.** The original setup leaves the music on the CD. If the game does not find its music, it switches off all sound. This happens without the CD, and always after an installation over the network, because the game refuses paths such as `\\server\folder`.
+
+- Since version 1.1.0, effects and voices play even without the music.
+- To get the music as well, click **Musik holen…** (get music) in the launcher. It copies the `Music` folder (about 195 MB) from the CD, a copy of the CD or the network into the game folder. The game then no longer needs the CD for its music. The button is only shown if the music is missing.
+
+**The game cannot save ("Fehler beim Speichern des Hauses", error saving the house).** The game keeps its savegames in its own folder, in `UserData`. Windows does not let normal users write there if the game is installed under `C:\Program Files`. Sometimes Windows redirects the files to the user profile without telling you, sometimes saving simply fails.
+
+- Run Setup 1.1.0 or later and click **Install**. It makes `UserData` writable. The launcher checks this before every start as well and offers to do the same.
+- If Windows has redirected savegames before, they are taken over into the game folder. Files that they replace are backed up in `%LOCALAPPDATA%\SimsWrap`.
 
 The error report `SimsWrap_Fehlerbericht.txt` contains the Windows version, details of the game files, the settings, the matching entries of the Windows event log and `SimsWrap.log`. It is only saved on your PC and never sent automatically. If you ask for help, please attach it.
 
@@ -189,6 +225,10 @@ Alle Bilder entstanden mit diesem Fix unter Windows 10.
 
 <img src="docs/screenshots/launcher-shortcut.png" alt="Frage nach der Desktop-Verknüpfung" width="430">
 
+Gibt es eine neue Version, zeigt der Starter, was sich geändert hat (Beispiel):
+
+<img src="docs/screenshots/launcher-update.png" alt="Fenster, das ein Update anbietet" width="430">
+
 <sub>Spielbilder: Die Sims © Electronic Arts Inc. Sie zeigen nur, was dieser Fix bewirkt.</sub>
 
 ## Was es macht
@@ -203,7 +243,9 @@ Alle Bilder entstanden mit diesem Fix unter Windows 10.
   - Skalierung, Bildfilter und Bildratenbegrenzung;
   - die interne Spielauflösung.
 
-  Vor dem Start prüft der Starter die Dateien im Spielordner. Danach bleibt er offen, bis das Spielfenster erscheint. Startet das Spiel nicht, nennt er die wahrscheinliche Ursache und schreibt einen Fehlerbericht (siehe [Fehlersuche](#fehlersuche)).
+  Vor dem Start prüft der Starter die Dateien im Spielordner. Er sorgt auch dafür, dass das Spiel speichern kann und der Ton an bleibt. Danach bleibt er offen, bis das Spielfenster erscheint. Startet das Spiel nicht, nennt er die wahrscheinliche Ursache und schreibt einen Fehlerbericht (siehe [Fehlersuche](#fehlersuche)).
+
+  Außerdem findet er neue Versionen dieses Fixes und installiert sie auf Klick (siehe [Aktualisieren](#aktualisieren)).
 
   Beim Klick auf **Speichern** bietet der Starter eine Desktop-Verknüpfung an, die nach der Auflösung benannt ist, zum Beispiel **The Sims 1920x1080**. Sie startet das Spiel sofort mit genau diesen Einstellungen, ohne den Starter zu öffnen. Jede Verknüpfung behält ihre eigenen Einstellungen (`SimsWrap_Profile_<Auflösung>.ini`); spätere Änderungen im Starter ändern sie nicht.
 - **Breitbild:** Das Spiel kennt nur 800×600 und 1024×768. Der Starter bietet 16:9 (1280×720 bis 1920×1080), 16:10 (1280×800 bis 1920×1200) und 21:9 (1720×720, 1920×800, 2048×864) an.
@@ -230,17 +272,37 @@ Alle Bilder entstanden mit diesem Fix unter Windows 10.
 4. Auf **Installieren** klicken. Das Setup:
    - kopiert `ddraw.dll`, `SimsWrap.dll`, `Die Sims Starter.exe`, diese Anleitung und die Lizenz;
    - sichert eine dort schon vorhandene andere `ddraw.dll`;
+   - gibt in einem geschützten Ordner, zum Beispiel unter `C:\Programme`, `UserData` (die Spielstände) und `Music` für die Benutzer dieses PCs zum Schreiben frei, damit das Spiel speichern kann. Alles andere bleibt geschützt;
+   - legt eine leere Datei `Music\sims.wve` an, wenn die Musik fehlt, weil das Spiel sonst den ganzen Ton abschaltet;
    - legt auf Wunsch eine Verknüpfung auf dem Desktop an.
 5. Das Spiel immer über **Die Sims Starter.exe** oder die Desktop-Verknüpfung starten.
 
-**Aktualisieren:** Das neue Setup starten und wieder auf **Installieren** klicken. Deine Einstellungen bleiben erhalten.
+**Update:** Der Starter meldet sich, wenn es eine neue Version gibt (siehe [Aktualisieren](#aktualisieren)). Deine Einstellungen bleiben erhalten.
 
-**Deinstallieren:** Das Setup starten, den Spielordner auswählen und auf **Deinstallieren** klicken. Eine zuvor gesicherte `ddraw.dll` wird wiederhergestellt. Die Desktop-Verknüpfungen des Starters und ihre Einstellungsdateien werden ebenfalls entfernt.
+**Deinstallieren:** Das Setup starten, den Spielordner auswählen und auf **Deinstallieren** klicken. Eine zuvor gesicherte `ddraw.dll` wird wiederhergestellt. Die Desktop-Verknüpfungen des Starters und ihre Einstellungsdateien werden ebenfalls entfernt. `UserData` und `Music` bleiben beschreibbar, und kopierte Musik sowie Sicherungen von Spielständen bleiben erhalten.
 
 **Befehlszeile (optional):** `SimsWrap-Setup.exe /dir "C:\Spiele\Die Sims" /install /quiet`
 (außerdem `/uninstall` und `/noshortcut`).
 
-Braucht der Spielordner Administratorrechte, zum Beispiel unter `C:\Programme`, bietet das Setup an, sich als Administrator neu zu starten. Der Starter braucht keine Administratorrechte: Er legt seine Einstellungen dann in `%LOCALAPPDATA%\SimsWrap` ab.
+Braucht der Spielordner Administratorrechte, zum Beispiel unter `C:\Programme`, bietet das Setup an, sich als Administrator neu zu starten. Der Starter braucht keine Administratorrechte: Er legt seine Einstellungen dann in `%LOCALAPPDATA%\SimsWrap` ab. Er fragt nur danach, wenn `UserData` oder `Music` noch freigegeben werden müssen oder wenn er ein Update installiert.
+
+## Aktualisieren
+
+Ab Version 1.1.0 findet der Starter neue Versionen selbst:
+
+- Einmal pro Woche fragt er beim Start GitHub nach dem neuesten Release. Gibt es eine neue Version, zeigt ein Fenster, was sich geändert hat.
+- Installiert wird erst, wenn du auf **Jetzt aktualisieren** klickst. Bei **Später** bleibt alles, wie es ist, und ein grüner Knopf im Starter erinnert dich daran.
+- Das Update dauert wenige Sekunden. Danach öffnet sich der Starter neu. Einstellungen und Spielstände bleiben erhalten.
+- Der Knopf **Updates** im Starter sucht sofort. Dort stellst du auch ein, wie oft er von selbst sucht: bei jedem Start, täglich, wöchentlich, monatlich oder nie.
+- Startest du das Spiel über eine Desktop-Verknüpfung, läuft die Suche nebenbei. Eine neue Version zeigt der Starter dann einmal, und zwar vor dem nächsten Spielstart.
+
+Während des Updates darf das Spiel nicht laufen. Ist der Spielordner geschützt, fragt Windows nach Administratorrechten.
+
+**Was geprüft wird:** Der Starter lädt nur das Setup dieses Projekts von GitHub und vergleicht dessen SHA-256-Prüfsumme mit der, die GitHub nennt. Stimmen sie nicht überein, wird nichts geändert. Startet die neue Version nicht, holt der Starter die alte zurück.
+
+**Was gesendet wird:** Nur die Anfrage an GitHub mit Name und Version des Programms (`SimsWrap/1.1.0`). Wie bei jeder Webseite sieht GitHub dabei deine IP-Adresse.
+
+**Von Hand:** Das neue Setup aus dem [neuesten Release](https://github.com/unikum-sol/the-sims-windows-10-compatibility-and-widescreen-fix/releases/latest) herunterladen, starten und auf **Installieren** klicken. Versionen vor 1.1.0 können nicht nach Updates suchen, von dort führt nur dieser Weg zu einer neueren Version.
 
 ## Bauen
 
@@ -273,6 +335,16 @@ Die Ergebnisse landen in `bin\`. `SimsWrap-Setup.exe` enthält bereits alle ande
 - Die `Sims.exe` ist gar nicht das Spiel, sondern zum Beispiel ein umbenanntes Archiv, ein altes 16-Bit-Programm oder eine unvollständige Kopie. Windows meldet dann eine nicht unterstützte 16-Bit-Anwendung oder eine nicht kompatible Version. Auch darauf weisen Starter und Setup hin.
 - `SimsWrap.dll` oder `ddraw.dll` fehlt oder ist gesperrt, zum Beispiel durch einen Virenscanner. Die Datei dort freigeben und das Setup noch einmal ausführen.
 - Dateien des Spiels fehlen, oder das Spiel ist abgestürzt.
+
+**Gar kein Ton, auch keine Geräusche und Stimmen.** Das Original-Setup lässt die Musik auf der CD. Findet das Spiel seine Musik nicht, schaltet es den ganzen Ton ab. Das passiert ohne CD und immer nach einer Installation über das Netzwerk, denn Pfade wie `\\server\ordner` lehnt das Spiel ab.
+
+- Ab Version 1.1.0 laufen Geräusche und Stimmen auch ohne die Musik.
+- Für die Musik im Starter auf **Musik holen…** klicken. Der Starter kopiert den Ordner `Music` (etwa 195 MB) von der CD, einer Kopie der CD oder aus dem Netzwerk in den Spielordner. Danach braucht das Spiel für die Musik keine CD mehr. Der Knopf erscheint nur, wenn die Musik fehlt.
+
+**Das Spiel kann nicht speichern („Fehler beim Speichern des Hauses“).** Die Spielstände liegen im Spielordner unter `UserData`. Ist das Spiel unter `C:\Programme` installiert, lässt Windows normale Benutzer dort nicht schreiben. Manchmal leitet Windows die Dateien unbemerkt ins Benutzerprofil um, manchmal schlägt das Speichern einfach fehl.
+
+- Das Setup ab Version 1.1.0 starten und auf **Installieren** klicken. Es macht `UserData` beschreibbar. Auch der Starter prüft das vor jedem Start und bietet die Freigabe an.
+- Hatte Windows Spielstände umgeleitet, werden sie in den Spielordner übernommen. Dateien, die sie ersetzen, sind in `%LOCALAPPDATA%\SimsWrap` gesichert.
 
 Der Fehlerbericht `SimsWrap_Fehlerbericht.txt` enthält die Windows-Version, Angaben zu den Spieldateien, die Einstellungen, die passenden Einträge der Windows-Ereignisanzeige und `SimsWrap.log`. Er wird nur auf deinem PC gespeichert und nie automatisch verschickt. Wenn du um Hilfe bittest, häng ihn bitte an.
 

@@ -8,6 +8,9 @@
 // WARRANTY. See the LICENSE file or <https://www.gnu.org/licenses/>.
 //
 // Command line (optional):  /dir "<game folder>"  /install  /uninstall  /quiet  /noshortcut
+// The launcher updates itself with  /dir "<game folder>" /install /quiet /noshortcut /update  and goes back with  /dir "<game folder>" /undo /quiet
+// Launchers that are already installed call every later setup like this, so never change these switches or the exit codes:
+// 0 done, 1 failed, 2 wrong call, 3 files disappeared right after copying (virus scanner), 4 the game is running
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -24,8 +27,8 @@ using Microsoft.Win32;
 [assembly: AssemblyTitle("SimsWrap Setup")]
 [assembly: AssemblyProduct("the-sims-windows-10-compatibility-and-widescreen-fix")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 the-sims-windows-10-compatibility-and-widescreen-fix contributors, AGPL-3.0-or-later")]
-[assembly: AssemblyVersion("1.0.3.0")]
-[assembly: AssemblyFileVersion("1.0.3.0")]
+[assembly: AssemblyVersion("1.1.0.0")]
+[assembly: AssemblyFileVersion("1.1.0.0")]
 
 static class T
 {
@@ -67,7 +70,8 @@ class Installer
         return File.Exists(Path.Combine(dir, "SimsWrap.dll")) && File.Exists(Path.Combine(dir, "ddraw.dll")) && GameCheck.IsOurDdraw(Path.Combine(dir, "ddraw.dll"));
     }
 
-    public void Install(string dir, bool shortcut)
+    // keepOld: leaves the replaced files next to the new ones, for the way back
+    public void Install(string dir, bool shortcut, bool keepOld = false)
     {
         Directory.CreateDirectory(dir);
         string ddraw = Path.Combine(dir, "ddraw.dll");
@@ -76,19 +80,9 @@ class Installer
             string bak = Path.Combine(dir, Payload.ForeignDdrawBackup);
             if (!File.Exists(bak)) { File.Copy(ddraw, bak); W(T.S("Existing foreign ddraw.dll backed up as ", "Vorhandene fremde ddraw.dll gesichert als ") + Payload.ForeignDdrawBackup); }
         }
-        foreach (var f in Payload.Files)
-        {
-            string dst = Path.Combine(dir, f[1]);
-            using (var src = Payload.Open(f[0]))
-            {
-                if (src == null) throw new Exception(T.S("Setup is incomplete, missing: ", "Setup ist unvollständig, es fehlt: ") + f[0]);
-                string tmp = dst + ".new";
-                using (var o = File.Create(tmp)) src.CopyTo(o);
-                if (File.Exists(dst)) { File.SetAttributes(dst, FileAttributes.Normal); File.Delete(dst); }
-                File.Move(tmp, dst);
-            }
-            W(T.S("Copied: ", "Kopiert: ") + f[1]);
-        }
+        Replaced.Clean(dir); // from the last update, if the launcher was not allowed to delete it
+        ReplaceFiles(dir);
+        if (!keepOld) Replaced.Clean(dir);
         // Old generated graphics would no longer match a new wrapper version
         string cache = Path.Combine(dir, "SimsWrap_Cache");
         if (Directory.Exists(cache)) { try { Directory.Delete(cache, true); W(T.S("Cleared SimsWrap_Cache", "SimsWrap_Cache geleert")); } catch { } }
@@ -96,12 +90,81 @@ class Installer
         if (!File.Exists(Path.Combine(dir, "Sims.exe"))) W(T.S("Note: no Sims.exe found in this folder.", "Hinweis: In diesem Ordner wurde keine Sims.exe gefunden."));
         var wrong = GameCheck.WrongFile(Path.Combine(dir, "Sims.exe"), T.De);
         if (wrong != null) W(T.S("Note: ", "Hinweis: ") + wrong.What);
+        if (File.Exists(Path.Combine(dir, "Sims.exe"))) MakeUsable(dir);
         CheckFiles(dir);
         if (shortcut)
         {
             try { CreateShortcut(dir); W(T.S("Desktop shortcut created", "Verknüpfung auf dem Desktop angelegt")); }
             catch (Exception e) { W(T.S("Desktop shortcut not possible: ", "Desktop-Verknüpfung nicht möglich: ") + e.Message); }
         }
+    }
+
+    // Replaces all files or none, because a mix of two versions might not start. A file in use cannot be deleted, but it can be
+    // renamed: that is how the launcher can stay open during its own update.
+    void ReplaceFiles(string dir)
+    {
+        var names = Payload.Files.Select(f => Path.Combine(dir, f[1])).ToArray();
+        var placed = new List<string>();
+        string ending = Replaced.Ending();
+        try
+        {
+            // First write everything next to the old files: a missing right or a full disk shows up before anything has changed
+            for (int i = 0; i < names.Length; i++)
+                using (var src = Payload.Open(Payload.Files[i][0]))
+                {
+                    if (src == null) throw new Exception(T.S("Setup is incomplete, missing: ", "Setup ist unvollständig, es fehlt: ") + Payload.Files[i][0]);
+                    using (var o = File.Create(names[i] + Replaced.New)) src.CopyTo(o);
+                }
+            foreach (string f in names)
+            {
+                if (File.Exists(f))
+                {
+                    File.SetAttributes(f, FileAttributes.Normal);
+                    Replaced.Move(f, f + ending);
+                }
+                Replaced.Move(f + Replaced.New, f);
+                placed.Add(f);
+            }
+        }
+        catch
+        {
+            foreach (string f in names) try { File.Delete(f + Replaced.New); } catch { }
+            foreach (string f in placed) try { File.Delete(f); } catch { }
+            try { Replaced.Restore(dir, ending); } catch { }
+            throw;
+        }
+        foreach (var f in Payload.Files) W(T.S("Copied: ", "Kopiert: ") + f[1]);
+    }
+
+    // The game must be able to save, and it must not switch off its sound because the music is missing, see GameRepair
+    void MakeUsable(string dir)
+    {
+        bool save = false;
+        try
+        {
+            // An administrator may always write, so look at what the other users may do
+            save = GameRepair.IsElevated() ? GameRepair.UsersCanSave(dir) : GameRepair.CanSave(dir);
+            if (!save)
+            {
+                GameRepair.OpenForUsers(dir);
+                save = true;
+                W(T.S("Saving made possible: the folders UserData and Music are now writable", "Speichern ermöglicht: Die Ordner UserData und Music sind jetzt beschreibbar"));
+            }
+        }
+        catch (Exception e) { W(T.S("WARNING: the game may not be able to save in this folder: ", "WARNUNG: Das Spiel kann in diesem Ordner vielleicht nicht speichern: ") + e.Message); }
+        try
+        {
+            var r = save ? GameRepair.TakeOverRedirected(dir) : null;
+            if (r != null) W((r.OriginalsAreNewer ? T.S("Older savegames that Windows had redirected were put aside: ", "Ältere Spielstände, die Windows umgeleitet hatte, beiseitegelegt: ")
+                : T.S("Savegames that Windows had redirected taken over, backup: ", "Von Windows umgeleitete Spielstände übernommen, Sicherung: ")) + r.Backup);
+        }
+        catch (Exception e) { W(T.S("WARNING: savegames that Windows had redirected could not be taken over: ", "WARNUNG: Von Windows umgeleitete Spielstände ließen sich nicht übernehmen: ") + e.Message); }
+        try
+        {
+            if (!GameRepair.SoundStaysOn(dir) && GameRepair.AddEmptyIntro(dir)) W(T.S("Sound stays on without the CD: empty file Music\\sims.wve created", "Der Ton bleibt auch ohne CD an: leere Datei Music\\sims.wve angelegt"));
+            if (GameRepair.FindMusic(dir, false).Place == null) W(T.S("Note: the music was not found. The launcher can copy it from the CD (button \"Musik holen\").", "Hinweis: Die Musik wurde nicht gefunden. Der Starter kann sie von der CD kopieren (Knopf „Musik holen“)."));
+        }
+        catch (Exception e) { W(T.S("Note: music not checked: ", "Hinweis: Musik nicht geprüft: ") + e.Message); }
     }
 
     // Virus scanners may remove or lock a new file a moment after it was written. The game would then quit without any message.
@@ -131,6 +194,7 @@ class Installer
             string p = Path.Combine(dir, f[1]);
             if (File.Exists(p)) { File.Delete(p); W(T.S("Removed: ", "Entfernt: ") + f[1]); }
         }
+        Replaced.Clean(dir);
         foreach (var extra in new[] { "SimsWrap.ini", "SimsWrap.log", "SimsWrap_Fehlerbericht.txt", "SimsWrap_foto.bmp", "SimsWrap_foto.anf", "SimsWrap_maustrace.anf" })
         {
             string p = Path.Combine(dir, extra);
@@ -140,7 +204,19 @@ class Installer
         if (Directory.Exists(cache)) { try { Directory.Delete(cache, true); W(T.S("Removed: SimsWrap_Cache", "Entfernt: SimsWrap_Cache")); } catch { } }
         // Settings and logs that the launcher keeps in the user profile if the game folder is write protected
         string user = GameCheck.UserDir(dir);
-        if (Directory.Exists(user)) { try { Directory.Delete(user, true); W(T.S("Removed settings in the user profile", "Einstellungen im Benutzerprofil entfernt")); } catch { } }
+        if (Directory.Exists(user))
+        {
+            try
+            {
+                var backups = Directory.GetDirectories(user).Where(GameRepair.IsBackup).ToArray();
+                foreach (var d in Directory.GetDirectories(user).Except(backups)) Directory.Delete(d, true);
+                foreach (var f in Directory.GetFiles(user)) File.Delete(f);
+                W(T.S("Removed settings in the user profile", "Einstellungen im Benutzerprofil entfernt"));
+                if (backups.Length > 0) W(T.S("Kept: backups of savegames in ", "Behalten: Sicherungen von Spielständen in ") + user); else Directory.Delete(user);
+            }
+            catch { }
+        }
+        try { if (GameRepair.RemoveEmptyIntro(dir)) W(T.S("Removed: ", "Entfernt: ") + @"Music\sims.wve"); } catch { }
         string bak = Path.Combine(dir, Payload.ForeignDdrawBackup);
         if (File.Exists(bak) && !File.Exists(ddraw)) { File.Move(bak, ddraw); W(T.S("Restored the previous ddraw.dll", "Vorherige ddraw.dll wiederhergestellt")); }
         // Profiles that the launcher created with "Save"
@@ -251,8 +327,8 @@ class SetupForm : SimsForm
         root.Controls.Add(new SimsHeader("SimsWrap Setup", T.S("Setup for The Sims (2000) on Windows 10 – compatibility & widescreen fix", "Setup für Die Sims (2000) unter Windows 10 – Kompatibilitäts- & Breitbild-Fix")) { Width = 640 });
         root.Controls.Add(new Label
         {
-            Text = T.S("Installs the DirectDraw wrapper, the settings launcher and the documentation into your game folder.\nNo game file is changed. Your own copy of the game is required.",
-                       "Installiert den DirectDraw-Wrapper, das Einstellungsprogramm und die Anleitung in deinen Spielordner.\nEs wird keine Spieldatei verändert. Du brauchst eine eigene Kopie des Spiels."),
+            Text = T.S("Installs the DirectDraw wrapper, the settings launcher and the documentation into your game folder.\nNo game file is changed. Your own copy of the game is required.\nIn a protected folder such as \"Program Files\", UserData and Music become writable so that the game can save.",
+                       "Installiert den DirectDraw-Wrapper, das Einstellungsprogramm und die Anleitung in deinen Spielordner.\nEs wird keine Spieldatei verändert. Du brauchst eine eigene Kopie des Spiels.\nIn geschützten Ordnern wie „Programme“ werden UserData und Music beschreibbar, damit das Spiel speichern kann."),
             AutoSize = true, ForeColor = SimsTheme.TextDim, Margin = new Padding(3, 0, 3, 10)
         });
 
@@ -273,7 +349,7 @@ class SetupForm : SimsForm
         root.Controls.Add(chkShortcut);
         root.Controls.Add(chkStart);
 
-        txtLog = new TextBox { Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, Width = 640, Height = 130, Margin = new Padding(3, 8, 3, 3), Name = "txtLog" };
+        txtLog = new TextBox { Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, Width = 640, Height = 180, Margin = new Padding(3, 8, 3, 3), Name = "txtLog" };
         root.Controls.Add(txtLog);
 
         var buttons = new FlowLayoutPanel { FlowDirection = FlowDirection.RightToLeft, AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(0, 8, 0, 0) };
@@ -381,6 +457,8 @@ class SetupForm : SimsForm
             inst.Log.Add("");
             inst.Log.Add(uninstall ? T.S("Uninstall complete.", "Deinstallation abgeschlossen.") : inst.Problems.Count > 0 ? T.S("Installation is not complete, see the warning.", "Die Installation ist nicht vollständig, siehe Warnung.") : T.S("Installation complete. Start the game with \"Die Sims Starter.exe\".", "Installation abgeschlossen. Das Spiel über „Die Sims Starter.exe“ starten."));
             txtLog.Text = string.Join(Environment.NewLine, inst.Log);
+            txtLog.SelectionStart = txtLog.TextLength;
+            txtLog.ScrollToCaret(); // the result is in the last line
             UpdateState();
             var wrong = uninstall ? null : GameCheck.WrongFile(Path.Combine(d, "Sims.exe"), T.De);
             if (inst.Problems.Count > 0)
@@ -396,7 +474,7 @@ class SetupForm : SimsForm
         catch (Exception e)
         {
             txtLog.Text = string.Join(Environment.NewLine, inst.Log) + Environment.NewLine + T.S("ERROR: ", "FEHLER: ") + e.Message;
-            if (Installer.IsAccessDenied(e) && !IsElevated())
+            if (Installer.IsAccessDenied(e) && !GameRepair.IsElevated())
             {
                 if (SimsMsg.Show(this, T.S("Writing to this folder needs administrator rights. Restart setup as administrator?", "Für diesen Ordner sind Administratorrechte nötig. Setup als Administrator neu starten?"),
                     Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
@@ -412,12 +490,6 @@ class SetupForm : SimsForm
             }
         }
     }
-
-    static bool IsElevated()
-    {
-        try { return new System.Security.Principal.WindowsPrincipal(System.Security.Principal.WindowsIdentity.GetCurrent()).IsInRole(System.Security.Principal.WindowsBuiltInRole.Administrator); }
-        catch { return false; }
-    }
 }
 
 static class Program
@@ -425,39 +497,44 @@ static class Program
     [STAThread]
     static int Main(string[] args)
     {
-        string dir = null, action = null; bool quiet = false, noShortcut = false;
+        string dir = null, action = null; bool quiet = false, noShortcut = false, update = false;
         for (int i = 0; i < args.Length; i++)
         {
             string a = args[i].ToLowerInvariant();
             if ((a == "/dir" || a == "-dir") && i + 1 < args.Length) dir = args[++i];
             else if (a == "/install" || a == "-install") action = "install";
             else if (a == "/uninstall" || a == "-uninstall") action = "uninstall";
+            else if (a == "/undo") action = "undo";
+            else if (a == "/update") update = true;
             else if (a == "/quiet" || a == "-quiet") quiet = true;
             else if (a == "/noshortcut" || a == "-noshortcut") noShortcut = true;
         }
         if (quiet)
         {
             // Without window, e.g. for scripts: exit code 0 = ok
-            if (dir == null || action == null) { Console.Error.WriteLine("usage: /dir <folder> /install|/uninstall [/quiet] [/noshortcut]"); return 2; }
+            if (dir == null || action == null) { Console.Error.WriteLine("usage: /dir <folder> /install|/uninstall|/undo [/quiet] [/noshortcut] [/update]"); return 2; }
             var inst = new Installer();
+            int code = 0;
             try
             {
-                if (action == "uninstall") inst.Uninstall(dir); else inst.Install(dir, !noShortcut);
-                File.WriteAllLines(Path.Combine(Path.GetTempPath(), "SimsWrapSetup.log"), inst.Log.ToArray());
-                return inst.Problems.Count > 0 ? 1 : 0;
+                if (GameCheck.IsRunning(dir)) { code = 4; inst.Log.Add("ERROR: the game is running"); }
+                else if (action == "uninstall") inst.Uninstall(dir);
+                else if (action == "undo") { Replaced.Restore(dir); inst.Log.Add("Previous version restored"); }
+                else
+                {
+                    inst.Install(dir, !noShortcut, update);
+                    if (inst.Problems.Count > 0) { code = 3; if (update) Replaced.Restore(dir); }
+                }
             }
-            catch (Exception e)
-            {
-                inst.Log.Add("ERROR: " + e.Message);
-                File.WriteAllLines(Path.Combine(Path.GetTempPath(), "SimsWrapSetup.log"), inst.Log.ToArray());
-                return 1;
-            }
+            catch (Exception e) { code = 1; inst.Log.Add("ERROR: " + e.Message); }
+            try { File.WriteAllLines(Path.Combine(Path.GetTempPath(), "SimsWrapSetup.log"), inst.Log.ToArray()); } catch { } // the log must not change the result
+            return code;
         }
         try { NativeDpi.SetProcessDPIAware(); } catch { }
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
         SimsTheme.FitScreen(600);
-        Application.Run(new SetupForm(dir, action, noShortcut));
+        Application.Run(new SetupForm(dir, action == "undo" ? null : action, noShortcut));
         return 0;
     }
 }

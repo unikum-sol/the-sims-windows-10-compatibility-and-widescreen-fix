@@ -7,6 +7,8 @@
 // Checks on the files in the game folder, shared by the launcher and the setup (read only)
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
+using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Text;
@@ -129,6 +131,16 @@ static class GameCheck
         return german
             ? new Wrong { What = "Diese Sims.exe " + de + ".", Advice = deDo + "\n\nFalsche Datei (" + bytes + " Bytes):\n" + exe }
             : new Wrong { What = "This Sims.exe " + en + ".", Advice = enDo + "\n\nWrong file (" + bytes + " bytes):\n" + exe };
+    }
+
+    public static bool IsRunning(string dir)
+    {
+        foreach (var p in Process.GetProcessesByName("Sims"))
+            using (p)
+                try { if (string.Equals(Path.GetFullPath(p.MainModule.FileName), Path.GetFullPath(Path.Combine(dir, "Sims.exe")), StringComparison.OrdinalIgnoreCase)) return true; }
+                catch (InvalidOperationException) { }     // has ended in the meantime
+                catch (Win32Exception) { return true; }   // not readable, for example started as administrator: assume it is this game
+        return false;
     }
 
     // If the game folder is write protected (for example under "Program Files"), settings, log and error report

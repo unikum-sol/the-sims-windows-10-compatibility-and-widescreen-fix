@@ -17,7 +17,7 @@ using System.Text;
 using System.Threading;
 
 [assembly: System.Reflection.AssemblyVersion("1.0.0.0")] // bleibt 1.0.0.0, ddraw.il bindet an diese Version
-[assembly: System.Reflection.AssemblyFileVersion("1.0.3.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.1.0.0")]
 
 namespace SimsWrap
 {
@@ -271,7 +271,7 @@ namespace SimsWrap
                 try { Cfg.Load(ini); } catch (Exception e) { cfgError = e.Message; } // z. B. von einem anderen Programm gesperrt
                 string log = Environment.GetEnvironmentVariable("SIMSWRAP_LOG"); // vom Starter, wenn der Spielordner schreibgeschuetzt ist
                 L.Open(string.IsNullOrEmpty(log) ? Path.Combine(dir, "SimsWrap.log") : log);
-                L.W("SimsWrap 1.0.3 geladen. Befehlszeile: " + Environment.CommandLine);
+                L.W("SimsWrap 1.1.0 geladen. Befehlszeile: " + Environment.CommandLine);
                 if (cfgError != null) L.W("Einstellungen nicht lesbar, Voreinstellungen gelten: " + cfgError);
                 L.W("Einstellungen aus " + ini);
                 L.W(string.Format("Config: Enabled={0} Vollbild={1} Monitor='{2}' Ausgabe={3}x{4}@{5} Fenster={6}x{7} Skalierung={8} Weich={9} MaxFps={10}",

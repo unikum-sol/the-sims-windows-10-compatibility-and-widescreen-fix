@@ -163,8 +163,8 @@ partial class StarterForm
     void Busy(bool on)
     {
         if (IsDisposed) return;
-        btnPlay.Enabled = btnSave.Enabled = !on;
-        lblStatus.Text = on ? "Das Spiel wird gestartet …" : "Bereit.";
+        btnPlay.Enabled = btnSave.Enabled = btnUpdate.Enabled = btnMusic.Enabled = !on;
+        lblStatus.Text = on ? "Das Spiel wird gestartet …" : idle = IdleText();
         Refresh();
     }
 
@@ -288,6 +288,8 @@ partial class StarterForm
         add("Beschreibbar:", () => GameCheck.CanWrite(dir) ? "ja" : "nein, Einstellungen und Protokoll liegen in " + userDir);
         foreach (string n in new[] { "Sims.exe", "ddraw.dll", "SimsWrap.dll" }) { string f = n; add(f + ":", () => FileLine(f)); }
         add("Weitere DLLs:", () => string.Join(", ", Directory.GetFiles(dir, "*.dll").Select(Path.GetFileName).Where(f => !new[] { "ddraw.dll", "simswrap.dll" }.Contains(f.ToLowerInvariant()))));
+        add("Speichern möglich:", () => GameRepair.CanSave(dir) ? "ja" : "NEIN, UserData ist schreibgeschützt");
+        add("Ton:", () => (GameRepair.SoundStaysOn(dir) ? "an" : "AUS, weil das Spiel keine Musik findet") + (GameRepair.HasSounds(dir) ? "" : ", SoundData FEHLT"));
         add("Datenordner:", () => string.Join(", ", new[] { "GameData", "UserData", "UIGraphics", "SoundData", "Music" }.Select(f => f + (Directory.Exists(Path.Combine(dir, f)) ? "" : " FEHLT"))));
 
         head("Start");

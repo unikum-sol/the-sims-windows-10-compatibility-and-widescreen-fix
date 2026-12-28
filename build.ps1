@@ -27,7 +27,7 @@ if ($LASTEXITCODE) { throw 'MakeIcon failed' }
 if ($LASTEXITCODE) { throw 'Icon failed' }
 Remove-Item $mk
 $extra = @("/win32icon:$icon")
-& $csc /nologo /target:winexe /platform:x86 /optimize+ @extra /r:System.Windows.Forms.dll /r:System.Drawing.dll /out:"$bin\Die Sims Starter.exe" "$root\src\Starter.cs" "$root\src\StartWatch.cs" "$root\src\GameCheck.cs" "$root\src\SimsUi.cs"
+& $csc /nologo /target:winexe /platform:x86 /optimize+ @extra /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Web.Extensions.dll /out:"$bin\Die Sims Starter.exe" "$root\src\Starter.cs" "$root\src\StartWatch.cs" "$root\src\StartRepair.cs" "$root\src\StartUpdate.cs" "$root\src\Release.cs" "$root\src\Replaced.cs" "$root\src\GameCheck.cs" "$root\src\GameRepair.cs" "$root\src\SimsUi.cs"
 if ($LASTEXITCODE) { throw 'Launcher failed' }
 
 # Setup: carries the built files, README and LICENSE as embedded resources
@@ -36,8 +36,13 @@ foreach ($f in 'README.md', 'LICENSE') {
     if (-not (Test-Path "$root\$f")) { throw "$f missing" }
     $res += "/resource:$root\$f,$f"
 }
-& $csc /nologo /target:winexe /platform:x86 /optimize+ @extra @res /r:System.Windows.Forms.dll /r:System.Drawing.dll /out:"$bin\SimsWrap-Setup.exe" "$root\src\Installer.cs" "$root\src\GameCheck.cs" "$root\src\SimsUi.cs"
+& $csc /nologo /target:winexe /platform:x86 /optimize+ @extra @res /r:System.Windows.Forms.dll /r:System.Drawing.dll /out:"$bin\SimsWrap-Setup.exe" "$root\src\Installer.cs" "$root\src\Replaced.cs" "$root\src\GameCheck.cs" "$root\src\GameRepair.cs" "$root\src\SimsUi.cs"
 if ($LASTEXITCODE) { throw 'Setup failed' }
+
+# The launcher compares these versions when it updates itself, so they must be the same everywhere
+$versions = @('SimsWrap.dll', 'Die Sims Starter.exe', 'SimsWrap-Setup.exe' | ForEach-Object { (Get-Item "$bin\$_").VersionInfo.FileVersion })
+$versions += 'Die Sims Starter.exe', 'SimsWrap-Setup.exe' | ForEach-Object { [Reflection.AssemblyName]::GetAssemblyName("$bin\$_").Version.ToString() }
+if (@($versions | Select-Object -Unique).Count -ne 1) { throw "Different versions: $versions" }
 
 if (Test-Path "$root\test\DDTest.cs") {
     & $csc /nologo /target:winexe /platform:x86 /unsafe /optimize+ /r:System.Windows.Forms.dll /r:System.Drawing.dll /out:"$root\test\DDTest.exe" "$root\test\DDTest.cs"

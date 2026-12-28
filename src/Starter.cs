@@ -18,8 +18,8 @@ using System.Windows.Forms;
 [assembly: System.Reflection.AssemblyTitle("SimsWrap Starter für Die Sims")]
 [assembly: System.Reflection.AssemblyProduct("the-sims-windows-10-compatibility-and-widescreen-fix")]
 [assembly: System.Reflection.AssemblyCopyright("Copyright (C) 2026 the-sims-windows-10-compatibility-and-widescreen-fix contributors, AGPL-3.0-or-later")]
-[assembly: System.Reflection.AssemblyVersion("1.0.2.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.0.2.0")]
+[assembly: System.Reflection.AssemblyVersion("1.0.3.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.0.3.0")]
 
 static class Native
 {
@@ -152,13 +152,15 @@ class Settings
         sb.AppendLine("SkipVerify=" + (SkipVerify ? 1 : 0));
         sb.AppendLine("NoSound=" + (NoSound ? 1 : 0));
         sb.AppendLine("NoDx6=" + (NoDx6 ? 1 : 0));
+        // Von einer CD kopierte Dateien tragen oft noch das Merkmal "Schreibgeschuetzt"
+        if (File.Exists(path) && (File.GetAttributes(path) & FileAttributes.ReadOnly) != 0) try { File.SetAttributes(path, FileAttributes.Normal); } catch { }
         File.WriteAllText(path, sb.ToString(), Encoding.ASCII);
     }
 }
 
 partial class StarterForm : SimsForm
 {
-    readonly string dir, iniPath, exePath;
+    readonly string dir, userDir, exePath; // userDir: Ersatz fuer einen schreibgeschuetzten Spielordner
     readonly string profilePath; // gesetzt beim Direktstart ueber eine Desktop-Verknuepfung
     Settings s;
 
@@ -166,20 +168,21 @@ partial class StarterForm : SimsForm
     ComboBox cbFps;
     SimsCheckBox chkIntro, chkVerify, chkSound, chkLog, chkDx6;
     Label lblOutput, lblWindow, lblStatus;
+    SimsButton btnPlay, btnSave;
 
     public StarterForm(string profile = null)
     {
         dir = AppDomain.CurrentDomain.BaseDirectory;
-        iniPath = Path.Combine(dir, "SimsWrap.ini");
+        userDir = GameCheck.UserDir(dir);
         exePath = Path.Combine(dir, "Sims.exe");
-        if (profile != null) profilePath = Path.IsPathRooted(profile) ? profile : Path.Combine(dir, profile);
-        s = Settings.Load(profilePath ?? iniPath);
+        if (profile != null) profilePath = Path.IsPathRooted(profile) ? profile : Newest(profile);
+        s = Settings.Load(profilePath ?? Newest("SimsWrap.ini"));
+        FormClosed += (o, e) => closed = true;
 
         Text = "SimsWrap – Einstellungen für Die Sims";
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
         StartPosition = FormStartPosition.CenterScreen;
-        AutoScaleMode = AutoScaleMode.Dpi;
         AutoSize = true;
         AutoSizeMode = AutoSizeMode.GrowAndShrink;
         Padding = new Padding(12);
@@ -251,8 +254,8 @@ partial class StarterForm : SimsForm
 
         // ---- Knoepfe ----
         var buttons = new FlowLayoutPanel { FlowDirection = FlowDirection.RightToLeft, AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(0, 10, 0, 0) };
-        var btnPlay = new SimsButton { Text = "Spielen", Width = 130, Height = 36, Primary = true };
-        var btnSave = new SimsButton { Text = "Speichern", Width = 120, Height = 36 };
+        btnPlay = new SimsButton { Text = "Spielen", Width = 130, Height = 36, Primary = true };
+        btnSave = new SimsButton { Text = "Speichern", Width = 120, Height = 36 };
         var btnClose = new SimsButton { Text = "Schließen", Width = 120, Height = 36 };
         btnPlay.Click += (o, e) => Play();
         btnSave.Click += (o, e) => SaveAndOfferShortcut();
@@ -262,7 +265,7 @@ partial class StarterForm : SimsForm
         AcceptButton = btnPlay;
         CancelButton = btnClose;
 
-        lblStatus = new Label { AutoSize = true, ForeColor = SimsTheme.TextDim, Margin = new Padding(3, 6, 3, 0) };
+        lblStatus = new Label { AutoSize = true, MaximumSize = new Size(640, 0), ForeColor = SimsTheme.TextDim, Margin = new Padding(3, 6, 3, 0) };
         root.Controls.Add(lblStatus);
         root.Controls.Add(new Label
         {
@@ -277,8 +280,11 @@ partial class StarterForm : SimsForm
         SimsTheme.Apply(this);
         ApplyToUi();
 
+        var wrong = GameCheck.WrongFile(exePath, true);
         if (!File.Exists(exePath)) lblStatus.Text = "Achtung: Sims.exe wurde in diesem Ordner nicht gefunden!";
+        else if (wrong != null) lblStatus.Text = "Achtung: " + wrong.What;
         else if (!File.Exists(Path.Combine(dir, "ddraw.dll")) || !File.Exists(Path.Combine(dir, "SimsWrap.dll"))) lblStatus.Text = "Achtung: ddraw.dll / SimsWrap.dll fehlen – Skalierung nicht möglich.";
+        else if (GameCheck.HasSafeDisc(exePath)) lblStatus.Text = "Achtung: Diese Sims.exe hat noch den Kopierschutz SafeDisc und startet unter Windows 10 nicht.";
         else lblStatus.Text = "Bereit.";
     }
 
@@ -315,6 +321,9 @@ partial class StarterForm : SimsForm
     static ComboBox Combo() { return new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 440 }; }
     static Label Row(TableLayoutPanel t, string label, Control c)
     {
+        // Feste Zeilenhoehe: Die Hoehe der selbst gezeichneten Auswahlfelder kennt erst Windows, wenn es sie erzeugt hat
+        t.RowStyles.Add(new RowStyle(SizeType.Absolute, SimsTheme.ComboHeight));
+        c.Margin = new Padding(3, 3, 3, 0);
         var l = new Label { Text = label, AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(3, 7, 10, 3) };
         t.Controls.Add(l);
         t.Controls.Add(c);
@@ -471,13 +480,33 @@ partial class StarterForm : SimsForm
         s.SkipIntro = chkIntro.Checked; s.SkipVerify = chkVerify.Checked; s.NoSound = chkSound.Checked; s.NoDx6 = chkDx6.Checked; s.Log = chkLog.Checked;
     }
 
+    // Datei aus dem Spielordner oder, falls dort nicht geschrieben werden durfte, die neuere aus dem Benutzerprofil
+    string Newest(string name)
+    {
+        string a = Path.Combine(dir, name), b = Path.Combine(userDir, name);
+        return File.Exists(b) && (!File.Exists(a) || File.GetLastWriteTimeUtc(b) > File.GetLastWriteTimeUtc(a)) ? b : a;
+    }
+
+    // Speichert die Einstellungen im Spielordner. Ist er schreibgeschuetzt (z. B. unter "Programme"), im Benutzerprofil.
+    // Liefert den Pfad der geschriebenen Datei.
+    string SaveSettings(string name)
+    {
+        string f = Path.Combine(dir, name);
+        try { s.Save(f); return f; }
+        catch (Exception e) { if (!(e is UnauthorizedAccessException || e is IOException || e is System.Security.SecurityException)) throw; }
+        Directory.CreateDirectory(userDir);
+        f = Path.Combine(userDir, name);
+        s.Save(f);
+        return f;
+    }
+
     void Play()
     {
         Collect();
-        try { s.Save(iniPath); }
+        string ini;
+        try { ini = SaveSettings("SimsWrap.ini"); }
         catch (Exception e) { SimsMsg.Show(this, "Einstellungen konnten nicht gespeichert werden:\n" + e.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Error); return; }
-        Environment.SetEnvironmentVariable("SIMSWRAP_INI", null);
-        if (LaunchGame(this)) Close();
+        if (LaunchGame(this, ini)) Close();
     }
 
     // Direktstart ueber eine Desktop-Verknuepfung: "Die Sims Starter.exe" /play "SimsWrap_Profile_BxH.ini"
@@ -489,8 +518,7 @@ partial class StarterForm : SimsForm
                 "\n\nBitte im Starter auf „Speichern“ klicken und die Verknüpfung neu anlegen.", "SimsWrap", MessageBoxButtons.OK, MessageBoxIcon.Error);
             return false;
         }
-        Environment.SetEnvironmentVariable("SIMSWRAP_INI", profilePath);
-        return LaunchGame(null);
+        return LaunchGame(null, profilePath);
     }
 
     // Aufloesung, mit der das Spiel tatsaechlich laeuft (ohne Wrapper kein Breitbild)
@@ -503,7 +531,7 @@ partial class StarterForm : SimsForm
     void SaveAndOfferShortcut()
     {
         Collect();
-        try { s.Save(iniPath); }
+        try { SaveSettings("SimsWrap.ini"); }
         catch (Exception e) { SimsMsg.Show(this, "Einstellungen konnten nicht gespeichert werden:\n" + e.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Error); return; }
         lblStatus.Text = "Einstellungen gespeichert.";
         var gr = EffectiveGameRes();
@@ -515,8 +543,8 @@ partial class StarterForm : SimsForm
         try
         {
             // Eigenes Profil je Verknuepfung: spaeter gespeicherte Einstellungen aendern sie nicht
-            string profile = "SimsWrap_Profile_" + res + ".ini";
-            s.Save(Path.Combine(dir, profile));
+            string name2 = "SimsWrap_Profile_" + res + ".ini", saved = SaveSettings(name2);
+            string profile = Path.GetDirectoryName(saved).Equals(userDir, StringComparison.OrdinalIgnoreCase) ? saved : name2;
             string lnk = Path.Combine(ShellLink.Desktop, name + ".lnk");
             ShellLink.Create(lnk, Application.ExecutablePath, "/play \"" + profile + "\"", dir,
                 (File.Exists(exePath) ? exePath : Application.ExecutablePath) + ",0", "Die Sims mit " + res + " starten (gespeicherte Einstellungen)");
@@ -528,10 +556,13 @@ partial class StarterForm : SimsForm
         }
     }
 
-    // Startet das Spiel mit den Einstellungen in s; true, wenn es gestartet wurde
-    bool LaunchGame(IWin32Window owner)
+    // Startet das Spiel mit den Einstellungen in s (gespeichert in ini); true, wenn es laeuft und der Starter fertig ist
+    bool LaunchGame(IWin32Window owner, string ini)
     {
-        if (!File.Exists(exePath)) { SimsMsg.Show(owner, "Sims.exe nicht gefunden:\n" + exePath, "SimsWrap", MessageBoxButtons.OK, MessageBoxIcon.Error); return false; }
+        if (!ReadyToStart(owner)) return false;
+        Environment.SetEnvironmentVariable("SIMSWRAP_INI", ini.Equals(Path.Combine(dir, "SimsWrap.ini"), StringComparison.OrdinalIgnoreCase) ? null : ini);
+        logPath = Path.Combine(GameCheck.CanWrite(dir) ? dir : userDir, "SimsWrap.log");
+        Environment.SetEnvironmentVariable("SIMSWRAP_LOG", logPath);
         var args = new List<string>();
         // Breitbild: Das Spiel kennt nur 800x600 und 1024x768. Es wird mit -r1024x768 gestartet und die
         // beiden Konstanten 1024/768 werden vor dem Start im Speicher durch die gewuenschte Aufloesung ersetzt.
@@ -546,14 +577,29 @@ partial class StarterForm : SimsForm
             // Windows hat fuer Sims.exe automatisch "DWM8And16BitMitigation" eingetragen; die schaltet den
             // echten Desktop auf 16 Bit um und umgeht den Wrapper. Ueber __COMPAT_LAYER wird sie fuer diesen Start ersetzt.
             if (s.Enabled) Environment.SetEnvironmentVariable("__COMPAT_LAYER", "HighDpiAware");
-            StartGame(string.Join(" ", args), wide ? s.GameW : 0, wide ? s.GameH : 0);
-            return true;
+            var game = StartGame(string.Join(" ", args), wide ? s.GameW : 0, wide ? s.GameH : 0);
+            try { return WatchStart(owner, game); } finally { game.Release(); }
         }
         catch (Exception e)
         {
-            SimsMsg.Show(owner, "Spiel konnte nicht gestartet werden:\n" + e.Message, "SimsWrap", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            var w = e as System.ComponentModel.Win32Exception;
+            if (w != null && w.NativeErrorCode == 740 /*ERROR_ELEVATION_REQUIRED*/) return RestartAsAdmin(owner, ini);
+            // In den Texten von Windows steht "%1" fuer den Dateinamen
+            string text = "Spiel konnte nicht gestartet werden:\n" + e.Message.Replace("%1", "Sims.exe");
+            if (w != null && (w.NativeErrorCode == 193 /*ERROR_BAD_EXE_FORMAT*/ || w.NativeErrorCode == 216 /*ERROR_EXE_MACHINE_TYPE_MISMATCH*/))
+                text += "\n\nVermutlich ist diese Sims.exe beschädigt oder gehört nicht zum Spiel.";
+            SimsMsg.Show(owner, text, "SimsWrap", MessageBoxButtons.OK, MessageBoxIcon.Error);
             return false;
         }
+    }
+
+    // Fuer Sims.exe ist "Als Administrator ausfuehren" festgelegt: Das geht nur, wenn auch der Starter so laeuft
+    bool RestartAsAdmin(IWin32Window owner, string ini)
+    {
+        if (SimsMsg.Show(owner, "Für Sims.exe ist „Als Administrator ausführen“ festgelegt. Das Spiel lässt sich deshalb nur mit Administratorrechten starten.\n\nJetzt mit Administratorrechten starten? Windows fragt dann noch einmal nach.",
+                "SimsWrap", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return false;
+        try { Process.Start(new ProcessStartInfo(Application.ExecutablePath, "/play \"" + ini + "\"") { Verb = "runas", UseShellExecute = true, WorkingDirectory = dir }); return true; }
+        catch (System.ComponentModel.Win32Exception) { return false; } // Rueckfrage von Windows abgelehnt
     }
 }
 
@@ -652,7 +698,7 @@ partial class StarterForm
         return -1;
     }
 
-    void StartGame(string args, int gw, int gh)
+    RunningGame StartGame(string args, int gw, int gh)
     {
         string note = null;
         PatchSite site = null;
@@ -673,35 +719,41 @@ partial class StarterForm
         if (site != null)
         {
             Environment.SetEnvironmentVariable("SIMSWRAP_GAMERES", gw + "x" + gh);
-            string err = Launch(args, p => PatchInMemory(p, site, gw, gh));
-            if (err == null) return;
+            string err;
+            var wide = Launch(args, p => PatchInMemory(p, site, gw, gh), out err);
+            if (wide != null) return wide;
             note = err;
         }
         // Ohne Breitbild (oder nicht moeglich): normal mit 1024x768 starten, ohne Rueckfrage
         Environment.SetEnvironmentVariable("SIMSWRAP_GAMERES", null);
         if (note != null) Environment.SetEnvironmentVariable("SIMSWRAP_STARTERNOTE", "Breitbild " + gw + "x" + gh + " nicht moeglich, Start mit 1024x768. " + note);
-        Launch(args, null);
+        string none;
+        return Launch(args, null, out none);
     }
 
-    // Startet das Spiel. Mit patch: angehalten starten, patch ausfuehren; liefert der einen Fehler, wird der Prozess beendet.
-    string Launch(string args, Func<IntPtr, string> patch)
+    // Startet das Spiel. Mit patch: angehalten starten, patch ausfuehren; liefert der einen Fehler, wird der Prozess beendet
+    // und null geliefert.
+    RunningGame Launch(string args, Func<IntPtr, string> patch, out string err)
     {
+        err = null;
         var si = new Native.STARTUPINFO { cb = Marshal.SizeOf(typeof(Native.STARTUPINFO)) };
         Native.PROCESS_INFORMATION pi;
         var cmd = new StringBuilder("\"" + exePath + "\" " + args);
-        const int CREATE_SUSPENDED = 4;
-        if (!Native.CreateProcessW(exePath, cmd, IntPtr.Zero, IntPtr.Zero, false, patch != null ? CREATE_SUSPENDED : 0, IntPtr.Zero, dir, ref si, out pi))
+        // DEFAULT_ERROR_MODE: Windows soll fehlende DLL-Dateien melden, auch wenn das beim Aufrufer des Starters abgeschaltet ist
+        const int CREATE_SUSPENDED = 4, CREATE_DEFAULT_ERROR_MODE = 0x04000000;
+        if (!Native.CreateProcessW(exePath, cmd, IntPtr.Zero, IntPtr.Zero, false, CREATE_DEFAULT_ERROR_MODE | (patch != null ? CREATE_SUSPENDED : 0), IntPtr.Zero, dir, ref si, out pi))
             throw new System.ComponentModel.Win32Exception();
+        var game = new RunningGame { Handle = pi.hProcess, Pid = pi.dwProcessId, Args = args };
         try
         {
-            if (patch == null) return null;
-            string err;
+            NativeWatch.AllowSetForegroundWindow(pi.dwProcessId); // das Spiel darf sein Fenster selbst nach vorn holen
+            if (patch == null) return game;
             try { err = patch(pi.hProcess); } catch (Exception e) { err = e.Message; }
-            if (err != null) { Native.TerminateProcess(pi.hProcess, 1); return err; }
+            if (err != null) { game.Kill(); game.Release(); return null; }
             Native.ResumeThread(pi.hThread);
-            return null;
+            return game;
         }
-        finally { Native.CloseHandle(pi.hThread); Native.CloseHandle(pi.hProcess); }
+        finally { Native.CloseHandle(pi.hThread); }
     }
 
     static string PatchInMemory(IntPtr hp, PatchSite site, int w, int h)
@@ -742,6 +794,7 @@ static class Program
         try { Native.SetProcessDPIAware(); } catch { }
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
+        SimsTheme.FitScreen(800);
         // /play [Profil]: sofort mit gespeicherten Einstellungen starten (Desktop-Verknuepfung), ohne Fenster
         if (args.Length > 0 && (args[0].Equals("/play", StringComparison.OrdinalIgnoreCase) || args[0].Equals("-play", StringComparison.OrdinalIgnoreCase)))
         {

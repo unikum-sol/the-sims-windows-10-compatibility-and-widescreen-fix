@@ -53,7 +53,21 @@ static class SimsTheme
             return family;
         }
     }
-    public static Font Font(float size, FontStyle style = FontStyle.Regular) { return new Font(FontFamilyName, size, style); }
+    public static Font Font(float size, FontStyle style = FontStyle.Regular) { return new Font(FontFamilyName, size * fontZoom, style); }
+
+    // Enlargement of all fonts and sizes: the Windows scaling (125 %, 150 % …), but never so much that a window of this
+    // height (at 100 %) no longer fits on the screen. Otherwise the buttons could end up below the taskbar.
+    public static float Zoom = 1;
+    static float fontZoom = 1;
+    public static void FitScreen(int height)
+    {
+        float scaling;
+        using (var g = Graphics.FromHwnd(IntPtr.Zero)) scaling = g.DpiY / 96f;
+        float room = Screen.FromPoint(Control.MousePosition).WorkingArea.Height / (float)height;
+        Zoom = Math.Max(0.6f, Math.Min(scaling, room));
+        fontZoom = Zoom / scaling; // font sizes are in points, Windows enlarges those by itself
+    }
+    public static int Zoomed(float size) { return (int)Math.Round(size * Zoom); }
 
     public static bool German { get { return CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "de"; } }
 
@@ -195,13 +209,15 @@ static class SimsTheme
         }
     }
 
+    public const int ComboHeight = 28; // at 100 %
     public static void StyleCombo(ComboBox cb)
     {
         cb.FlatStyle = FlatStyle.Flat;
         cb.BackColor = Field;
         cb.ForeColor = Text;
         cb.DrawMode = DrawMode.OwnerDrawFixed;
-        cb.ItemHeight = cb.Font.Height + 4;
+        cb.ItemHeight = cb.DropDownStyle == ComboBoxStyle.DropDownList ? Math.Max(cb.Font.Height, (int)(ComboHeight * Zoom) - 6) // Windows adds 6 pixels for the frame
+            : cb.Font.Height + 4;
         cb.DrawItem += (o, e) =>
         {
             if (e.Index < 0) return;
@@ -226,6 +242,15 @@ class SimsForm : Form
         BackColor = SimsTheme.BgBottom;
         ForeColor = SimsTheme.Text;
         Font = SimsTheme.Font(9.5f);
+        AutoScaleMode = AutoScaleMode.None; // see SimsTheme.FitScreen
+    }
+    // Enlarging changes the size after Windows has placed the window, so it has to be centred again (WinForms does this
+    // by itself for dialogs only). Otherwise its lower part with the buttons could end up outside the screen.
+    protected override void OnLoad(EventArgs e)
+    {
+        if (SimsTheme.Zoom != 1) Scale(new SizeF(SimsTheme.Zoom, SimsTheme.Zoom));
+        base.OnLoad(e);
+        if (!Modal) CenterToScreen();
     }
     protected override void OnPaintBackground(PaintEventArgs e)
     {
@@ -255,15 +280,17 @@ class SimsHeader : Control
         var g = e.Graphics;
         g.SmoothingMode = SmoothingMode.AntiAlias;
         g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+        float z = SimsTheme.Zoom, w = Width / z, h = Height / z;
+        g.ScaleTransform(z, z); // all sizes below are for 100 %
         SimsTheme.DrawLogo(g, new RectangleF(2, 4, 56, 56));
-        using (var f = SimsTheme.Font(21f, FontStyle.Bold))
+        using (var f = new Font(SimsTheme.FontFamilyName, 28f, FontStyle.Bold, GraphicsUnit.Pixel))
         {
             using (var sh = new SolidBrush(Color.FromArgb(120, 0, 0, 30))) g.DrawString(Text, f, sh, 70, 3);
             using (var b = new LinearGradientBrush(new Rectangle(0, 0, 10, 40), Color.White, SimsTheme.Title, LinearGradientMode.Vertical)) g.DrawString(Text, f, b, 68, 1);
         }
-        using (var f = SimsTheme.Font(9.5f))
+        using (var f = new Font(SimsTheme.FontFamilyName, 9.5f * 96 / 72, FontStyle.Regular, GraphicsUnit.Pixel))
         using (var b = new SolidBrush(SimsTheme.TextDim)) g.DrawString(Subtitle ?? "", f, b, 70, 44);
-        using (var p = new Pen(Color.FromArgb(90, SimsTheme.PanelBorder), 1)) g.DrawLine(p, 68, Height - 2, Width - 4, Height - 2);
+        using (var p = new Pen(Color.FromArgb(90, SimsTheme.PanelBorder), 1)) g.DrawLine(p, 68, h - 2, w - 4, h - 2);
     }
 }
 
@@ -285,14 +312,15 @@ class SimsBox : GroupBox
             return new Rectangle(Padding.Left + 4, th + Padding.Top, Math.Max(0, Width - Padding.Horizontal - 8), Math.Max(0, Height - th - Padding.Vertical - 4));
         }
     }
-    // AutoSize: size from the contents plus the own title and frame (the GroupBox calculation assumes the system font)
+    // AutoSize: size from the contents plus the own title and frame (the GroupBox calculation assumes the system font).
+    // The Visible property of the contents must not matter: it is false as long as the window has not been shown, and
+    // Windows would then place the window with a much too small height.
     public override Size GetPreferredSize(Size proposed)
     {
         int th = TitleFont.Height + 6, w = 0, h = 0;
         int innerW = proposed.Width > 0 && proposed.Width < 10000 ? proposed.Width - Padding.Horizontal - 8 : 0;
         foreach (Control c in Controls)
         {
-            if (!c.Visible) continue;
             var ps = c.GetPreferredSize(new Size(Math.Max(0, innerW - c.Margin.Horizontal), 0));
             w = Math.Max(w, ps.Width + c.Margin.Horizontal);
             h += ps.Height + c.Margin.Vertical;
@@ -382,15 +410,18 @@ class SimsCheckBox : CheckBox
     public override Size GetPreferredSize(Size proposed)
     {
         var s = TextRenderer.MeasureText(Text, Font);
-        return new Size(s.Width + 28, Math.Max(22, s.Height + 6));
+        return new Size(s.Width + SimsTheme.Zoomed(28), Math.Max(SimsTheme.Zoomed(22), s.Height + 6));
     }
     protected override void OnPaint(PaintEventArgs e)
     {
         var g = e.Graphics;
         if (Parent != null) InvokePaintBackground(this, e);
         g.SmoothingMode = SmoothingMode.AntiAlias;
-        int box = 16, y = (Height - box) / 2;
-        var r = new RectangleF(2, y, box, box);
+        int box = SimsTheme.Zoomed(16);
+        var plain = g.Save();
+        g.TranslateTransform(2, (Height - box) / 2);
+        g.ScaleTransform(SimsTheme.Zoom, SimsTheme.Zoom);
+        var r = new RectangleF(0, 0, 16, 16);
         using (var path = SimsTheme.Round(r, 4))
         {
             using (var b = new LinearGradientBrush(r, SimsTheme.Field, Color.FromArgb(30, 60, 140), LinearGradientMode.Vertical)) g.FillPath(b, path);
@@ -398,7 +429,8 @@ class SimsCheckBox : CheckBox
         }
         if (Checked)
             using (var p = new Pen(Enabled ? SimsTheme.Good : SimsTheme.TextDim, 2.6f) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round })
-                g.DrawLines(p, new[] { new PointF(r.X + 3.5f, r.Y + 8.5f), new PointF(r.X + 7f, r.Y + 12f), new PointF(r.X + 13f, r.Y + 3.5f) });
+                g.DrawLines(p, new[] { new PointF(3.5f, 8.5f), new PointF(7f, 12f), new PointF(13f, 3.5f) });
+        g.Restore(plain);
         TextRenderer.DrawText(g, Text, Font, new Rectangle(box + 9, 0, Width - box - 9, Height), Enabled ? ForeColor : SimsTheme.TextDim, TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.NoPrefix);
     }
 }
@@ -415,11 +447,10 @@ static class SimsMsg
             f.FormBorderStyle = FormBorderStyle.FixedDialog;
             f.MaximizeBox = false; f.MinimizeBox = false; f.ShowInTaskbar = owner == null;
             f.StartPosition = owner != null ? FormStartPosition.CenterParent : FormStartPosition.CenterScreen;
-            f.AutoScaleMode = AutoScaleMode.Dpi;
             f.AutoSize = true; f.AutoSizeMode = AutoSizeMode.GrowAndShrink;
             f.Padding = new Padding(14);
             try { var o = owner as Form; f.Icon = o != null && o.Icon != null ? o.Icon : SimsTheme.AppIcon; } catch { }
-            var root = new TableLayoutPanel { ColumnCount = 2, AutoSize = true, BackColor = Color.Transparent };
+            var root = new TableLayoutPanel { ColumnCount = 2, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, BackColor = Color.Transparent };
             f.Controls.Add(root);
             var mark = new SymbolBox(icon) { Width = 44, Height = 52, Margin = new Padding(0, 0, 12, 0) };
             root.Controls.Add(mark, 0, 0);
@@ -474,7 +505,8 @@ static class SimsMsg
             else if (icon == MessageBoxIcon.Warning) { c = Color.FromArgb(240, 170, 40); sign = "!"; }
             else if (icon == MessageBoxIcon.Question) { c = Color.FromArgb(60, 125, 225); sign = "?"; }
             else { c = Color.FromArgb(60, 125, 225); sign = "i"; }
-            var r = new RectangleF(4, 8, 34, 34);
+            float z = SimsTheme.Zoom;
+            var r = new RectangleF(4 * z, 8 * z, 34 * z, 34 * z);
             using (var b = new SolidBrush(c)) g.FillEllipse(b, r);
             using (var p = new Pen(Color.White, 2)) g.DrawEllipse(p, r);
             using (var f = SimsTheme.Font(17f, FontStyle.Bold))

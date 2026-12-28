@@ -57,6 +57,8 @@ All pictures were taken with this fix on Windows 10. The launcher and the setup 
   - scaling, image filter and frame rate limit;
   - the internal game resolution.
 
+  Before it starts the game, the launcher checks the files in the game folder. It then stays open until the game window appears. If the game does not start, it names the likely cause and writes an error report (see [Troubleshooting](#troubleshooting)).
+
   When you click **Save**, the launcher offers to create a desktop shortcut named after the resolution, for example **The Sims 1920x1080**. It starts the game straight away with exactly these settings, without opening the launcher. Each shortcut keeps its own settings (`SimsWrap_Profile_<resolution>.ini`), so later changes in the launcher do not affect it.
 - **Widescreen:** The game only knows 800×600 and 1024×768. The launcher offers 16:9 (1280×720 to 1920×1080), 16:10 (1280×800 to 1920×1200) and 21:9 (1720×720, 1920×800, 2048×864).
   - The launcher searches Sims.exe for the place where 1024×768 is set.
@@ -69,6 +71,7 @@ All pictures were taken with this fix on Windows 10. The launcher and the setup 
 1. **Replace `Sims.exe` first.** The original CD version is protected by SafeDisc, which Windows 10 cannot run (see [Compatibility](#compatibility)). So the game needs a `Sims.exe` **without SafeDisc**:
    - Back up the original `Sims.exe` in the game folder, for example by renaming it to `Sims.exe.original`.
    - Copy the SafeDisc-free `Sims.exe` into the game folder, overwriting the old one. It must match your game version and language.
+   - If you have it in an archive (ZIP or self-extracting), unpack the archive first, for example with 7-Zip. Renaming the archive to `Sims.exe` does not work, and old self-extracting archives do not start on 64-bit Windows.
    - This project does **not** provide such a file. Check whether you may use it where you live: in some countries, for example Germany, bypassing copy protection is restricted.
    - Without this step the game will not start, even with the wrapper installed.
 2. Download **SimsWrap-Setup.exe** from the [latest release](https://github.com/unikum-sol/the-sims-windows-10-compatibility-and-widescreen-fix/releases/latest) and run it.
@@ -86,7 +89,7 @@ All pictures were taken with this fix on Windows 10. The launcher and the setup 
 **Command line (optional):** `SimsWrap-Setup.exe /dir "C:\Games\The Sims" /install /quiet`
 (also `/uninstall` and `/noshortcut`).
 
-If the game folder needs administrator rights, for example under `C:\Program Files`, Setup offers to restart as administrator.
+If the game folder needs administrator rights, for example under `C:\Program Files`, Setup offers to restart as administrator. The launcher does not need administrator rights: it then keeps its settings in `%LOCALAPPDATA%\SimsWrap`.
 
 ## Building
 
@@ -113,7 +116,16 @@ The results are placed in `bin\`. `SimsWrap-Setup.exe` already contains all othe
 
 ## Troubleshooting
 
-- With `Log=1` in `SimsWrap.ini`, the wrapper writes `SimsWrap.log` into the game folder.
+**The game does not start after clicking "Spielen" (Play).** Up to version 1.0.2 the launcher simply closed, even if the game had quit right away. Now it shows a message. Possible causes:
+
+- `Sims.exe` still has the SafeDisc copy protection. Launcher and Setup point this out (see [Installation](#installation), step 1).
+- `Sims.exe` is not the game at all, for example a renamed archive, an old 16-bit program or an incomplete copy. Windows then reports an unsupported 16-bit application or an incompatible version. Launcher and Setup point this out as well.
+- `SimsWrap.dll` or `ddraw.dll` is missing or locked, for example by a virus scanner. Release the file there and run Setup again.
+- Files of the game are missing, or the game has crashed.
+
+The error report `SimsWrap_Fehlerbericht.txt` contains the Windows version, details of the game files, the settings, the matching entries of the Windows event log and `SimsWrap.log`. It is only saved on your PC and never sent automatically. If you ask for help, please attach it.
+
+- With `Log=1` in `SimsWrap.ini`, the wrapper writes `SimsWrap.log` into the game folder. If that folder is write protected, log and error report are placed in `%LOCALAPPDATA%\SimsWrap`.
 - An empty file `SimsWrap_foto.anf` in the game folder saves the current game picture as `SimsWrap_foto.bmp`.
 - An empty file `SimsWrap_maustrace.anf` records the next 400 mouse positions in the log.
 - Choose "Original-Vollbild" (original fullscreen) in the launcher to switch the wrapper off.
@@ -186,6 +198,8 @@ Alle Bilder entstanden mit diesem Fix unter Windows 10.
   - Skalierung, Bildfilter und Bildratenbegrenzung;
   - die interne Spielauflösung.
 
+  Vor dem Start prüft der Starter die Dateien im Spielordner. Danach bleibt er offen, bis das Spielfenster erscheint. Startet das Spiel nicht, nennt er die wahrscheinliche Ursache und schreibt einen Fehlerbericht (siehe [Fehlersuche](#fehlersuche)).
+
   Beim Klick auf **Speichern** bietet der Starter eine Desktop-Verknüpfung an, die nach der Auflösung benannt ist, zum Beispiel **The Sims 1920x1080**. Sie startet das Spiel sofort mit genau diesen Einstellungen, ohne den Starter zu öffnen. Jede Verknüpfung behält ihre eigenen Einstellungen (`SimsWrap_Profile_<Auflösung>.ini`); spätere Änderungen im Starter ändern sie nicht.
 - **Breitbild:** Das Spiel kennt nur 800×600 und 1024×768. Der Starter bietet 16:9 (1280×720 bis 1920×1080), 16:10 (1280×800 bis 1920×1200) und 21:9 (1720×720, 1920×800, 2048×864) an.
   - Der Starter sucht in der Sims.exe die Stelle, an der 1024×768 festgelegt wird.
@@ -198,6 +212,7 @@ Alle Bilder entstanden mit diesem Fix unter Windows 10.
 1. **Zuerst die `Sims.exe` ersetzen.** Die Original-CD-Version ist mit SafeDisc geschützt, und das kann Windows 10 nicht ausführen (siehe [Kompatibilität](#kompatibilität)). Das Spiel braucht deshalb eine `Sims.exe` **ohne SafeDisc**:
    - Die originale `Sims.exe` im Spielordner sichern, zum Beispiel in `Sims.exe.original` umbenennen.
    - Die SafeDisc-freie `Sims.exe` in den Spielordner kopieren und die alte damit überschreiben. Sie muss zu deiner Spielversion und Sprache passen.
+   - Liegt sie in einem Archiv (ZIP oder selbstentpackend), das Archiv zuerst entpacken, zum Beispiel mit 7-Zip. Es nur in `Sims.exe` umzubenennen, funktioniert nicht, und alte selbstentpackende Archive starten unter 64-Bit-Windows nicht.
    - Dieses Projekt stellt eine solche Datei **nicht** bereit. Prüfe, ob du sie bei dir verwenden darfst: In manchen Ländern, zum Beispiel in Deutschland, ist das Umgehen eines Kopierschutzes eingeschränkt.
    - Ohne diesen Schritt startet das Spiel nicht, auch nicht mit installiertem Wrapper.
 2. **SimsWrap-Setup.exe** aus dem [neuesten Release](https://github.com/unikum-sol/the-sims-windows-10-compatibility-and-widescreen-fix/releases/latest) herunterladen und starten.
@@ -215,7 +230,7 @@ Alle Bilder entstanden mit diesem Fix unter Windows 10.
 **Befehlszeile (optional):** `SimsWrap-Setup.exe /dir "C:\Spiele\Die Sims" /install /quiet`
 (außerdem `/uninstall` und `/noshortcut`).
 
-Braucht der Spielordner Administratorrechte, zum Beispiel unter `C:\Programme`, bietet das Setup an, sich als Administrator neu zu starten.
+Braucht der Spielordner Administratorrechte, zum Beispiel unter `C:\Programme`, bietet das Setup an, sich als Administrator neu zu starten. Der Starter braucht keine Administratorrechte: Er legt seine Einstellungen dann in `%LOCALAPPDATA%\SimsWrap` ab.
 
 ## Bauen
 
@@ -242,7 +257,16 @@ Die Ergebnisse landen in `bin\`. `SimsWrap-Setup.exe` enthält bereits alle ande
 
 ## Fehlersuche
 
-- Mit `Log=1` in der `SimsWrap.ini` schreibt der Wrapper `SimsWrap.log` in den Spielordner.
+**Nach dem Klick auf „Spielen“ startet das Spiel nicht.** Bis Version 1.0.2 schloss sich der Starter einfach, auch wenn sich das Spiel sofort wieder beendet hatte. Jetzt zeigt er eine Meldung. Mögliche Ursachen:
+
+- Die `Sims.exe` hat noch den Kopierschutz SafeDisc. Starter und Setup weisen darauf hin (siehe Installation, Schritt 1).
+- Die `Sims.exe` ist gar nicht das Spiel, sondern zum Beispiel ein umbenanntes Archiv, ein altes 16-Bit-Programm oder eine unvollständige Kopie. Windows meldet dann eine nicht unterstützte 16-Bit-Anwendung oder eine nicht kompatible Version. Auch darauf weisen Starter und Setup hin.
+- `SimsWrap.dll` oder `ddraw.dll` fehlt oder ist gesperrt, zum Beispiel durch einen Virenscanner. Die Datei dort freigeben und das Setup noch einmal ausführen.
+- Dateien des Spiels fehlen, oder das Spiel ist abgestürzt.
+
+Der Fehlerbericht `SimsWrap_Fehlerbericht.txt` enthält die Windows-Version, Angaben zu den Spieldateien, die Einstellungen, die passenden Einträge der Windows-Ereignisanzeige und `SimsWrap.log`. Er wird nur auf deinem PC gespeichert und nie automatisch verschickt. Wenn du um Hilfe bittest, häng ihn bitte an.
+
+- Mit `Log=1` in der `SimsWrap.ini` schreibt der Wrapper `SimsWrap.log` in den Spielordner. Ist dieser schreibgeschützt, liegen Protokoll und Fehlerbericht in `%LOCALAPPDATA%\SimsWrap`.
 - Eine leere Datei `SimsWrap_foto.anf` im Spielordner speichert das aktuelle Spielbild als `SimsWrap_foto.bmp`.
 - Eine leere Datei `SimsWrap_maustrace.anf` zeichnet die nächsten 400 Mauspositionen im Protokoll auf.
 - Im Starter „Original-Vollbild“ wählen: Dann ist der Wrapper aus.
